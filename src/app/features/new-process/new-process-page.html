@@ -54,9 +54,13 @@
     </ul>
 
     @if (uploading()) {
-      <div class="uploading">
-        <p>Creando proceso…</p>
-        <mat-progress-bar mode="indeterminate" />
+      <div class="uploading" role="status" aria-live="polite">
+        <p>{{ stageText() }}</p>
+        @if (uploadPercent() !== null) {
+          <mat-progress-bar mode="determinate" [value]="uploadPercent()" />
+        } @else {
+          <mat-progress-bar mode="indeterminate" />
+        }
       </div>
     }
   </div>

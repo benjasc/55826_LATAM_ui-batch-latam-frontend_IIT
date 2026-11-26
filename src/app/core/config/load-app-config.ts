@@ -20,7 +20,12 @@ export async function loadAppConfig(): Promise<AppConfig> {
       console.warn('[config] token.json está vacío: las llamadas al backend responderán 401.');
     }
     console.info('[config] Modo local.');
-    return { apiBaseUrl: environment.apiBaseUrl, token: localToken };
+    return {
+      apiBaseUrl: environment.apiBaseUrl,
+      token: localToken,
+      filesBaseUrl: environment.filesBaseUrl,
+      mftFolderOverride: environment.mftFolderOverride,
+    };
   }
 
   return loadFromLiferay();
@@ -33,5 +38,10 @@ export async function loadAppConfig(): Promise<AppConfig> {
  */
 async function loadFromLiferay(): Promise<AppConfig> {
   console.warn('[config] Modo Liferay aún no implementado.');
-  return { apiBaseUrl: '', token: '' };
+  return {
+    apiBaseUrl: '',
+    token: '',
+    filesBaseUrl: environment.filesBaseUrl,
+    mftFolderOverride: environment.mftFolderOverride,
+  };
 }

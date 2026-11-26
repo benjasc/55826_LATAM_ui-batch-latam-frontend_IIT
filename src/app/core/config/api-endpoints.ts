@@ -9,4 +9,6 @@ export const API = {
   listAll: `${API_PREFIX}/listall`,
   /** POST: crea un proceso batch { filename, recordsQuantity } (headers organization/orchestration). */
   batchProcesses: `${API_PREFIX}/batch-processes`,
+  /** GET: API key de Files.com (respuesta en texto plano) para subir el archivo a MFT. */
+  mftSession: `${API_PREFIX}/mft/session`,
 } as const;

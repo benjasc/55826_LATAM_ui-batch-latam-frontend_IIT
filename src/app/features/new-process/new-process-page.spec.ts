@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
-import { BatchProcessService } from '@core/services/batch-process.service';
 import { ContextService } from '@core/services/context.service';
 import { NotificationService } from '@core/services/notification.service';
 import { NewProcessPage } from './new-process-page';
+import { ProcessSubmissionService, SubmissionError, SubmissionState } from './process-submission.service';
 
 describe('NewProcessPage', () => {
-  let createProcess: jasmine.Spy;
+  let submit: jasmine.Spy;
   let notification: jasmine.SpyObj<NotificationService>;
 
   /** Espera a que termine el conteo de registros (lectura asíncrona del archivo). */
@@ -23,13 +23,13 @@ describe('NewProcessPage', () => {
   }
 
   function render() {
-    createProcess = jasmine.createSpy('createProcess').and.returnValue(of({}));
+    submit = jasmine.createSpy('submit').and.returnValue(of<SubmissionState>({ stage: 'session' }));
     notification = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
       imports: [NewProcessPage],
       providers: [
         provideRouter([]),
-        { provide: BatchProcessService, useValue: { createProcess } },
+        { provide: ProcessSubmissionService, useValue: { submit } },
         { provide: NotificationService, useValue: notification },
       ],
     });
@@ -89,25 +89,40 @@ describe('NewProcessPage', () => {
     expect(finishButton().disabled).toBeTrue();
   });
 
-  it('al finalizar crea el proceso con nombre y cantidad, avisa y vuelve a la Pizarra', async () => {
-    const { selectFile, finishButton } = render();
+  it('al finalizar envía archivo y cantidad, muestra el avance, avisa y vuelve a la Pizarra', async () => {
+    const { fixture, el, selectFile, finishButton } = render();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    await selectFile(new File(['a;1\nb;2\nc;3'], 'clientes.csv'));
+    const states = new Subject<SubmissionState>();
+    submit.and.returnValue(states);
+    const file = new File(['a;1\nb;2\nc;3'], 'clientes.csv');
+    await selectFile(file);
     finishButton().click();
 
-    expect(createProcess).toHaveBeenCalledWith('ORG', 'm', 'clientes.csv', 3);
+    expect(submit).toHaveBeenCalledWith({ organization: 'ORG', orchestration: 'm', file, recordsQuantity: 3 });
+
+    states.next({ stage: 'upload', percent: 45 });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Subiendo archivo a MFT… 45 %');
+    expect(finishButton().disabled).toBeTrue();
+
+    states.next({ stage: 'register' });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Registrando proceso…');
+
+    states.complete();
     expect(notification.success).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/workboard']);
   });
 
-  it('si la creación falla, avisa y se queda en la pantalla', async () => {
+  it('si el envío falla, muestra el mensaje de la etapa y se queda en la pantalla', async () => {
     const { selectFile, finishButton } = render();
-    createProcess.and.returnValue(throwError(() => new Error('falló')));
+    submit.and.returnValue(throwError(() => new SubmissionError('upload', new Error('x'))));
     const navigate = spyOn(TestBed.inject(Router), 'navigate');
     await selectFile(new File(['a;1'], 'clientes.csv'));
     finishButton().click();
 
-    expect(notification.error).toHaveBeenCalled();
+    expect(notification.error).toHaveBeenCalledWith('No fue posible subir el archivo a MFT. Intente nuevamente.');
     expect(navigate).not.toHaveBeenCalled();
+    expect(finishButton().disabled).toBeFalse();
   });
 });

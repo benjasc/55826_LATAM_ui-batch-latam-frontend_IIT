@@ -53,6 +53,7 @@ Este repo contiene **UI Batch LATAM** (Equifax), una SPA en Angular 20 que corre
   - `apiBaseUrlInterceptor` antepone el dominio;
   - `authInterceptor` agrega el token.
 - **Mock**: cada endpoint integrado se agrega también al backend simulado (`mock-api/server.mjs` → `ROUTES` + datos en `mock-api/data/`).
+- **MFT (Files.com)**: la subida está en `core/services/mft.service.ts` y sigue el flujo oficial `begin_upload` → PUT → `end` (ver §8.0.1 de PROJECT-CONTEXT). La URL base y la carpeta vienen de `APP_CONFIG` (`filesBaseUrl`, `mftFolderOverride`). La API key nunca se guarda ni se registra en logs.
 - **Headers de contexto**: los endpoints de procesos requieren `organization` y `orchestration`. Se envían con `contextHeaders()` en el servicio.
 - **DTO**: cada respuesta del backend tiene su `*Dto` y una función `to*()` que la convierte al modelo del front. Las pantallas nunca usan DTOs.
 - No escribir hosts de backend a mano.

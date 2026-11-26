@@ -1,4 +1,4 @@
-// Configuración local (ng serve / npm start).
+// Configuración local (npm start): backend en localhost:8080 y Files.com de UAT.
 import token from '../../token.json';
 
 import { Environment } from './environment.model';
@@ -12,6 +12,10 @@ export const environment: Environment = {
   apiBaseUrl: '',
   /** Token de prueba leído de token.json (raíz del proyecto, ignorado por git). */
   token,
+  /** Files.com (MFT) del ambiente UAT. */
+  filesBaseUrl: 'https://files.uat.latam.equifax.com',
+  /** TODO: carpeta de prueba (la única creada en UAT). Luego: vacío → interconnect/{orquestación}/inbound. */
+  mftFolderOverride: 'interconnect/produbanco-iv/inbound',
   /** Solo para datos de prueba: true = el usuario demo es LATAM_UI_BATCH_ADMIN. */
   mockAdmin: true,
 };

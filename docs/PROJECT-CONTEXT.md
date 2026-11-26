@@ -47,14 +47,15 @@
 | Modal de selección Organización → Orquestación | ✅ Hecho, **conectado al API real** (`GET /api/organizations`) |
 | Header con navegación y cambio de contexto | ✅ Hecho |
 | Pizarra de Trabajo | ✅ Hecho, **conectada al API real** (`GET /api/listall`). Las descargas siguen simuladas. |
-| Nuevo Procesamiento | ✅ Hecho, **conectado al API real** (`POST /api/batch-processes`). La subida del archivo a MFT es un paso posterior. |
+| Nuevo Procesamiento | ✅ Hecho: **sube el archivo a MFT (Files.com)** y luego crea el proceso (`POST /api/batch-processes`). |
 | Buscar Procesos (con selector de usuario para administradores) | ✅ Hecho (datos de prueba) |
 | Páginas de error 403, 500 y no encontrada | ✅ Hecho |
 | Pruebas unitarias (Karma/Jasmine): 36 en verde | ✅ Hecho |
 | Configuración de ejecución (`APP_CONFIG`), token local (`token.json`), proxy e interceptores de URL base y auth | ✅ Hecho |
 | **Handshake con Liferay (token + dominio)** | ❌ Pendiente (stub en `load-app-config.ts`) |
 | **Integración HTTP de Buscar Procesos y descargas (Salida / Ver Obs.)** | ❌ Pendiente (siguen con datos de prueba) |
-| **Subida real a MFT y descargas reales** | ❌ Pendiente |
+| Subida a MFT (Files.com) desde la UI | ✅ Hecho. Falta probarla contra UAT (CORS) y usar la carpeta por orquestación. |
+| **Descargas reales (Salida / Ver Obs.)** | ❌ Pendiente |
 | Interceptores de errores globales y correlation id, guard de roles | ❌ Pendiente |
 | Jest, ESLint, Dockerfile, nginx, `env.js` y Jenkins | ❌ Pendiente |
 
@@ -105,6 +106,7 @@ src/
 │   │       ├── context.service.ts          # Organización + orquestación activas (signals)
 │   │       ├── organization.service.ts     # HTTP: GET /api/organizations
 │   │       ├── batch-process.service.ts    # HTTP: listar (listall) y crear (batch-processes). MOCK: buscar y descargas
+│   │       ├── mft.service.ts              # API key (mft/session) + subida a Files.com (begin_upload → PUT → end)
 │   │       ├── user.service.ts             # MOCK: usuario actual, isAdmin, usuarios de la org
 │   │       └── notification.service.ts     # Avisos (MatSnackBar) de éxito y error
 │   ├── layout/header/                # Header: marca, navegación, contexto, botón 🏢
@@ -114,7 +116,7 @@ src/
 │   ├── features/                     # Una carpeta por pantalla
 │   │   ├── context-selector/         # Modal Organización → Orquestación + servicio que lo abre
 │   │   ├── workboard/                # Pizarra de Trabajo
-│   │   ├── new-process/              # Nuevo Procesamiento + csv-file.validator.ts + count-csv-records.ts
+│   │   ├── new-process/              # Nuevo Procesamiento + validador, conteo de filas y process-submission.service.ts
 │   │   ├── search/                   # Buscar Procesos + date-range.validator.ts
 │   │   └── error/                    # 403 / 500 / no encontrada
 │   ├── app.config.ts                 # Providers globales
@@ -190,10 +192,13 @@ token.json                            # Token local (NO versionado, en .gitignor
   - un CSV sin filas con contenido se rechaza como vacío.
 - **Botones**: "Regresar" vuelve a `/workboard`. "Finalizar" se habilita solo con un archivo válido.
 - **Al finalizar**:
-  1. Se llama a `POST /api/batch-processes` con `{ filename, recordsQuantity }` y los headers `organization`/`orchestration`. Mientras tanto se muestra "Creando proceso…" con todos los botones bloqueados.
-  2. Si sale bien, aparece el aviso verde "El proceso se ha creado con éxito.", se navega a `/workboard` y el proceso queda primero con el estado que informa el API (PENDIENTE).
-  3. **Por ahora no se sube el contenido del archivo**: solo se registran el nombre y la cantidad. La subida a MFT vendrá en otro paso.
-  4. Si falla, aparece un aviso rojo y el usuario se queda en la pantalla.
+  `ProcessSubmissionService` ejecuta 3 etapas en orden; cada una empieza solo si la anterior terminó bien:
+  1. **Key**: `GET /api/mft/session` devuelve la API key de Files.com en texto plano. En pantalla: "Preparando la subida a MFT…".
+  2. **Subida a MFT** (`MftService.uploadFile`): "Subiendo archivo a MFT… NN %", con barra de avance real (ver §8.0.1).
+  3. **Registro**: `POST /api/batch-processes` con `{ filename, recordsQuantity }` y los headers `organization`/`orchestration`. En pantalla: "Registrando proceso…".
+  - **Si sale bien**: aviso verde, navegación a `/workboard`, y el proceso aparece con el estado que informa el API (PENDIENTE).
+  - **Si falla**: el aviso rojo indica la etapa y el usuario se queda en la pantalla con su archivo. Si falló el registro, se le avisa que **el archivo ya quedó en MFT**.
+  - **Archivo con el mismo nombre**: si ya existe en la carpeta, **se sobrescribe**, que es el comportamiento por defecto de Files.com (decisión del equipo).
 
 ### 5.4 Buscar Procesos (`/search`)
 `features/search/`
@@ -298,6 +303,23 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   - status 0 → "No fue posible conectar con el servidor";
   - ninguna organización con orquestaciones (o lista vacía) → "Su usuario no tiene organizaciones con orquestaciones asociadas…".
 
+### 8.0.1 Subida a MFT (Files.com)
+- **Fuente**: el flujo se verificó contra la OpenAPI oficial (`https://app.files.com/api/rest/v1/swagger_doc.json`) y el SDK oficial de JavaScript (`Files-com/files-sdk-javascript`, `src/Upload.js`).
+- **URL base** por ambiente: `filesBaseUrl` en `APP_CONFIG`, que hoy sale del environment. UAT: `https://files.uat.latam.equifax.com`. **Pendiente**: definirla en tiempo de ejecución (`env.js`) para cada ambiente.
+- **Carpeta destino**: `MftService.inboundFolder(orquestación)`. Si `mftFolderOverride` tiene valor, se usa esa carpeta; si no, `interconnect/{orquestación}/inbound`.
+  - En development hoy es `interconnect/produbanco-iv/inbound`, la única carpeta creada en UAT.
+  - **Pendiente**: dejar `mftFolderOverride` vacío cuando existan las carpetas por orquestación.
+- **Pasos**:
+  1. `POST {files}/api/rest/v1/file_actions/begin_upload/{path}`, con el header `X-FilesAPI-Key` y body `{ size, mkdir_parents: true }`. Devuelve `[{ ref, part_number, partsize, upload_uri, http_method, headers }]`.
+  2. `PUT upload_uri` con los bytes de la parte (`file.slice`), los `headers` que indicó el paso 1 y **sin** la API key. Se guarda el `ETag`.
+     - Si quedan bytes, se pide la siguiente parte con `begin_upload` + `{ part, parts: 1, ref }`.
+  3. `POST {files}/api/rest/v1/files/{path}` con `{ action: 'end', ref, etags: [{ etag, part }], size }`, que devuelve el `FileEntity` (`path`).
+- **Codificación de la ruta**: `{path}` va sin "/" inicial y con `encodeURIComponent`, igual que el SDK oficial.
+- **Avance**: se usa el backend **XHR** de `HttpClient` (se quitó `withFetch()`), porque `fetch` no informa el avance de subida.
+- **Riesgos que hay que verificar en UAT**:
+  - **CORS**: Files.com debe aceptar llamadas desde el dominio de la UI, y la URL de subida debe exponer el header `ETag`. Si no, el navegador bloquea la llamada (error de conexión, status 0).
+  - **Seguridad**: la API key llega al navegador. Se pedirá al equipo de backend que tenga **permisos mínimos** (solo escribir en las carpetas `inbound`).
+
 ### 8.1 Handshake con Liferay (se copia de 10490 / 11919, `src/main.ts`)
 La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 10490:
 
@@ -327,6 +349,7 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 |---|---|---|
 | Organizaciones del usuario con sus orquestaciones | `GET /ui-batch-latam-backend/api/organizations` → `[{ name, orchestrations: [{ name }] }]` | ✅ Integrado (`OrganizationService`) |
 | Procesos del usuario del token | `GET /ui-batch-latam-backend/api/listall` (headers `organization`, `orchestration`) → `[{ id, fileName, recordsQuantity, createdAt, statusCode, status, hasSuccess, successFilename, hasErrors, errorFilename, ... }]` | ✅ Integrado (`BatchProcessService.getProcesses`) |
+| API key de Files.com | `GET /ui-batch-latam-backend/api/mft/session` → texto plano con la key | ✅ Integrado (`MftService.getFilesApiKey`) |
 | Crear proceso | `POST /ui-batch-latam-backend/api/batch-processes` (headers `organization`, `orchestration`), body `{ filename, recordsQuantity }` → `{ id, fileName, recordsQuantity, statusCode, status, organization, orchestration }` | ✅ Integrado (`BatchProcessService.createProcess`) |
 
 **Headers de contexto**: los endpoints de procesos requieren `organization` y `orchestration`. Cada método de `BatchProcessService` los envía de forma explícita con `contextHeaders()`.
@@ -376,7 +399,8 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 npm install                     # también crea token.json vacío si no existe
 # Pega tu token en token.json (entre comillas) y levanta el backend en :8080,
 # o usa el backend simulado: npm run mock:api (cualquier token sirve, ej. "local")
-npm start                       # http://localhost:4200 (ng serve + proxy a :8080)
+npm start                       # http://localhost:4200 (ng serve + proxy a :8080; sube a Files.com de UAT)
+npm run start:mock              # igual, pero Files.com también simulado por el mock (usar con npm run mock:api)
 ng test --watch=false           # pruebas (Karma + Chrome)
 ng build                        # build de producción → dist/ui-batch-latam-frontend
 ```

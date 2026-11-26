@@ -7,10 +7,10 @@ import { apiBaseUrlInterceptor } from './api-base-url.interceptor';
 import { authInterceptor } from './auth.interceptor';
 
 describe('Interceptores HTTP', () => {
-  function setup(config: AppConfig) {
+  function setup(config: Pick<AppConfig, 'apiBaseUrl' | 'token'>) {
     TestBed.configureTestingModule({
       providers: [
-        { provide: APP_CONFIG, useValue: config },
+        { provide: APP_CONFIG, useValue: { filesBaseUrl: '', mftFolderOverride: '', ...config } },
         provideHttpClient(withInterceptors([apiBaseUrlInterceptor, authInterceptor])),
         provideHttpClientTesting(),
       ],

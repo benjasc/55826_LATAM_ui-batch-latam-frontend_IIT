@@ -5,13 +5,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
 
-import { BatchProcessService } from '@core/services/batch-process.service';
 import { ContextService } from '@core/services/context.service';
 import { NotificationService } from '@core/services/notification.service';
 import { countCsvRecords } from './count-csv-records';
 import { formatFileSize, validateCsvFile } from './csv-file.validator';
+import { ProcessSubmissionService, SubmissionState, submissionErrorMessage } from './process-submission.service';
 
 @Component({
   selector: 'app-new-process-page',
@@ -21,7 +20,7 @@ import { formatFileSize, validateCsvFile } from './csv-file.validator';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewProcessPage {
-  private readonly processService = inject(BatchProcessService);
+  private readonly submission = inject(ProcessSubmissionService);
   private readonly context = inject(ContextService);
   private readonly notification = inject(NotificationService);
   private readonly router = inject(Router);
@@ -33,7 +32,29 @@ export class NewProcessPage {
   protected readonly recordsQuantity = signal<number | null>(null);
   protected readonly counting = signal(false);
   protected readonly fileError = signal<string | null>(null);
-  protected readonly uploading = signal(false);
+  /** Estado del envío (obtener key → subir a MFT → registrar). null = sin envío en curso. */
+  protected readonly submissionState = signal<SubmissionState | null>(null);
+  protected readonly uploading = computed(() => this.submissionState() !== null);
+  /** Texto de la etapa actual del envío. */
+  protected readonly stageText = computed(() => {
+    const state = this.submissionState();
+    switch (state?.stage) {
+      case 'session':
+        return 'Preparando la subida a MFT…';
+      case 'upload':
+        return `Subiendo archivo a MFT… ${state.percent} %`;
+      case 'register':
+      case 'done':
+        return 'Registrando proceso…';
+      default:
+        return '';
+    }
+  });
+  /** Porcentaje de la barra (solo en la etapa de subida; en las demás la barra es indeterminada). */
+  protected readonly uploadPercent = computed(() => {
+    const state = this.submissionState();
+    return state?.stage === 'upload' ? state.percent : null;
+  });
 
   /** Evita que el conteo de un archivo anterior pise al del archivo recién elegido. */
   private selectionId = 0;
@@ -115,16 +136,19 @@ export class NewProcessPage {
       return;
     }
 
-    this.uploading.set(true);
-    this.processService
-      .createProcess(organization.name, orchestration.name, file.name, records)
-      .pipe(finalize(() => this.uploading.set(false)))
+    this.submission
+      .submit({ organization: organization.name, orchestration: orchestration.name, file, recordsQuantity: records })
       .subscribe({
-        next: () => {
-          this.notification.success('El proceso se ha creado con éxito.');
+        next: (state) => this.submissionState.set(state),
+        complete: () => {
+          this.submissionState.set(null);
+          this.notification.success('El archivo se subió a MFT y el proceso se creó con éxito.');
           void this.router.navigate(['/workboard']);
         },
-        error: () => this.notification.error('No fue posible crear el proceso. Intente nuevamente.'),
+        error: (error: unknown) => {
+          this.submissionState.set(null);
+          this.notification.error(submissionErrorMessage(error));
+        },
       });
   }
 

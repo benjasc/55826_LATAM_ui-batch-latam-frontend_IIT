@@ -1,25 +1,37 @@
-// Backend simulado (mock) de ui-batch-latam-backend para desarrollo local, sin dependencias.
+// Backend simulado (mock) de ui-batch-latam-backend + Files.com (MFT) para desarrollo local, sin dependencias.
 //
 //   npm run mock:api                        -> http://localhost:8080 con 2 s de demora
 //   MOCK_DELAY_MS=0 npm run mock:api        -> sin demora (PowerShell: $env:MOCK_DELAY_MS=0; npm run mock:api)
 //   MOCK_PORT=8081 npm run mock:api         -> otro puerto
 //
-// Los datos iniciales están en mock-api/data/*.json. Los procesos creados con POST se guardan
-// en memoria mientras el mock esté corriendo (al reiniciarlo vuelve a los datos iniciales).
-// Igual que el backend real, responde 401 si no llega "Authorization: Bearer <token>".
+// Para usar también el Files.com simulado, levanta la UI con: npm run start:mock
+// (con npm start, la UI sube a Files.com de UAT).
+//
+// Los datos iniciales están en mock-api/data/*.json. Los procesos creados y los archivos subidos
+// se guardan en memoria mientras el mock esté corriendo (al reiniciarlo vuelve a los datos iniciales).
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8080);
 const DELAY_MS = Number(process.env.MOCK_DELAY_MS ?? 2000);
 const DATA_DIR = fileURLToPath(new URL('./data/', import.meta.url));
+
+/** API key de Files.com que entrega /api/mft/session (texto plano). */
+const MOCK_FILES_API_KEY = 'mock-files-api-key-2703be8a183863aa';
+/** Tamaño de parte del Files.com simulado (1 MB) para probar subidas en varias partes. */
+const MOCK_PART_SIZE = 1024 * 1024;
 
 /** Lee un JSON de mock-api/data en cada request (se puede editar sin reiniciar). */
 const readData = (file) => JSON.parse(readFileSync(`${DATA_DIR}${file}`, 'utf8'));
 
 /** "Base de datos" en memoria de procesos batch (inicializada desde batch-processes.json). */
 const processes = readData('batch-processes.json');
+/** Subidas en curso a Files.com: ref -> { path, size, parts: Map<part, bytes> }. */
+const uploads = new Map();
+/** Archivos "guardados" en Files.com: path -> size. */
+const mftFiles = new Map();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -32,30 +44,53 @@ function contextFrom(req) {
 
 const MISSING_CONTEXT = { status: 400, body: { message: 'Faltan los headers organization y orchestration.' } };
 
-/** "METHOD ruta" -> handler(req, body) que devuelve { status, body }. Agrega aquí cada endpoint nuevo. */
-const ROUTES = {
-  'GET /ui-batch-latam-backend/api/organizations': () => ({ status: 200, body: readData('organizations.json') }),
+function beginUploadPart(ref, partNumber) {
+  return [
+    {
+      ref,
+      part_number: partNumber,
+      partsize: MOCK_PART_SIZE,
+      upload_uri: `/mock-files-storage/${ref}/${partNumber}`,
+      http_method: 'PUT',
+      headers: {},
+      parallel_parts: false,
+      retry_parts: true,
+    },
+  ];
+}
 
-  'GET /ui-batch-latam-backend/api/listall': (req) => {
+/**
+ * Rutas: [método, patrón, autenticación, handler(req, body, params) => { status, body, headers? }].
+ * Autenticación: 'bearer' (token del backend), 'files' (X-FilesAPI-Key) o 'none' (URL prefirmada).
+ */
+const ROUTES = [
+  // ---------- ui-batch-latam-backend ----------
+  ['GET', /^\/ui-batch-latam-backend\/api\/organizations$/, 'bearer', () => ({
+    status: 200,
+    body: readData('organizations.json'),
+  })],
+
+  ['GET', /^\/ui-batch-latam-backend\/api\/listall$/, 'bearer', (req) => {
     const context = contextFrom(req);
     if (!context) return MISSING_CONTEXT;
     const list = processes.filter(
       (p) => p.organization === context.organization && p.orchestration === context.orchestration,
     );
     return { status: 200, body: list };
-  },
+  }],
 
-  'POST /ui-batch-latam-backend/api/batch-processes': (req, body) => {
+  ['POST', /^\/ui-batch-latam-backend\/api\/batch-processes$/, 'bearer', (req, body) => {
     const context = contextFrom(req);
     if (!context) return MISSING_CONTEXT;
-    if (!body?.filename || !Number.isInteger(body.recordsQuantity) || body.recordsQuantity <= 0) {
+    const json = body ? JSON.parse(body.toString('utf8')) : undefined;
+    if (!json?.filename || !Number.isInteger(json.recordsQuantity) || json.recordsQuantity <= 0) {
       return { status: 400, body: { message: 'Body inválido: se espera { filename, recordsQuantity > 0 }.' } };
     }
     const created = {
       id: Math.max(0, ...processes.map((p) => p.id)) + 1,
-      fileName: body.filename,
+      fileName: json.filename,
       fileProcess: null,
-      recordsQuantity: body.recordsQuantity,
+      recordsQuantity: json.recordsQuantity,
       createdAt: new Date().toISOString(),
       processDate: null,
       processEndDate: null,
@@ -72,23 +107,82 @@ const ROUTES = {
     // Igual que el backend real: la respuesta del POST trae solo algunos campos.
     const { id, fileName, recordsQuantity, statusCode, status, organization, orchestration } = created;
     return { status: 200, body: { id, fileName, recordsQuantity, statusCode, status, organization, orchestration } };
-  },
+  }],
+
+  ['GET', /^\/ui-batch-latam-backend\/api\/mft\/session$/, 'bearer', () => ({
+    status: 200,
+    text: MOCK_FILES_API_KEY,
+  })],
+
+  // ---------- Files.com simulado (MFT) ----------
+  // 1. begin_upload: primera parte (size) o siguientes (part + ref)
+  ['POST', /^\/api\/rest\/v1\/file_actions\/begin_upload\/(.+)$/, 'files', (req, body, [encodedPath]) => {
+    const path = decodeURIComponent(encodedPath);
+    const json = body ? JSON.parse(body.toString('utf8')) : {};
+    if (json.ref) {
+      const upload = uploads.get(json.ref);
+      if (!upload) return { status: 404, body: { type: 'not-found/file-upload-not-found' } };
+      return { status: 200, body: beginUploadPart(json.ref, json.part) };
+    }
+    const ref = `put-${randomUUID()}`;
+    uploads.set(ref, { path, size: json.size, parts: new Map() });
+    return { status: 200, body: beginUploadPart(ref, 1) };
+  }],
+
+  // 2. URL "prefirmada": recibe los bytes de una parte y devuelve un ETag
+  ['PUT', /^\/mock-files-storage\/([^/]+)\/(\d+)$/, 'none', (req, body, [ref, part]) => {
+    const upload = uploads.get(ref);
+    if (!upload) return { status: 404, body: { message: 'Subida no encontrada' } };
+    upload.parts.set(Number(part), body?.length ?? 0);
+    return { status: 200, text: '', headers: { ETag: `"etag-${ref.slice(4, 12)}-${part}"` } };
+  }],
+
+  // 3. end: confirma la subida
+  ['POST', /^\/api\/rest\/v1\/files\/(.+)$/, 'files', (req, body, [encodedPath]) => {
+    const path = decodeURIComponent(encodedPath);
+    const json = body ? JSON.parse(body.toString('utf8')) : {};
+    const upload = uploads.get(json.ref);
+    if (json.action !== 'end' || !upload) {
+      return { status: 400, body: { type: 'bad-request', title: 'Se esperaba action=end con un ref válido' } };
+    }
+    const received = [...upload.parts.values()].reduce((sum, bytes) => sum + bytes, 0);
+    if (received !== json.size) {
+      return { status: 422, body: { type: 'processing-failure/file-not-uploaded', title: `Se recibieron ${received} de ${json.size} bytes` } };
+    }
+    uploads.delete(json.ref);
+    mftFiles.set(path, received); // sobrescribe si ya existía (mismo comportamiento por defecto de Files.com)
+    console.log(`    [MFT] Archivo guardado: /${path} (${received} bytes, ${upload.parts.size} parte(s))`);
+    return { status: 201, body: { path, display_name: path.split('/').pop(), type: 'file', size: received } };
+  }],
+];
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, organization, orchestration, X-FilesAPI-Key',
+  'Access-Control-Expose-Headers': 'ETag',
 };
 
-function send(res, status, body) {
+function send(res, status, { body, text, headers } = {}) {
+  const isText = text !== undefined;
   res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, organization, orchestration',
+    'Content-Type': isText ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
+    ...CORS_HEADERS,
+    ...headers,
   });
-  res.end(body === undefined ? '' : JSON.stringify(body));
+  res.end(isText ? text : body === undefined ? '' : JSON.stringify(body));
 }
 
 async function readBody(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
-  const text = Buffer.concat(chunks).toString('utf8');
-  return text ? JSON.parse(text) : undefined;
+  return chunks.length ? Buffer.concat(chunks) : undefined;
+}
+
+function isAuthorized(req, auth) {
+  if (auth === 'bearer') return /^Bearer\s+\S+/.test(req.headers.authorization ?? '');
+  if (auth === 'files') return req.headers['x-filesapi-key'] === MOCK_FILES_API_KEY;
+  return true;
 }
 
 createServer(async (req, res) => {
@@ -102,29 +196,33 @@ createServer(async (req, res) => {
     return;
   }
 
+  const body = await readBody(req);
   await sleep(DELAY_MS);
 
-  const handler = ROUTES[key];
-  if (!handler) {
-    send(res, 404, { message: `Ruta no simulada: ${key}` });
-    log(404);
-    return;
-  }
-  if (!/^Bearer\s+\S+/.test(req.headers.authorization ?? '')) {
-    send(res, 401, { message: 'Falta el token (Authorization: Bearer ...)' });
-    log(401);
+  for (const [method, pattern, auth, handler] of ROUTES) {
+    const match = req.method === method ? path.match(pattern) : null;
+    if (!match) continue;
+
+    if (!isAuthorized(req, auth)) {
+      const message = auth === 'files' ? 'X-FilesAPI-Key inválida' : 'Falta el token (Authorization: Bearer ...)';
+      send(res, 401, { body: { message } });
+      log(401);
+      return;
+    }
+    try {
+      const { status, ...response } = handler(req, body, match.slice(1));
+      send(res, status, response);
+      log(status);
+    } catch (error) {
+      send(res, 500, { body: { message: error.message } });
+      log(500);
+    }
     return;
   }
 
-  try {
-    const { status, body } = handler(req, await readBody(req));
-    send(res, status, body);
-    log(status);
-  } catch (error) {
-    send(res, 500, { message: error.message });
-    log(500);
-  }
+  send(res, 404, { body: { message: `Ruta no simulada: ${key}` } });
+  log(404);
 }).listen(PORT, () => {
-  console.log(`Mock de ui-batch-latam-backend en http://localhost:${PORT} (demora: ${DELAY_MS} ms)`);
-  Object.keys(ROUTES).forEach((route) => console.log(`  ${route}`));
+  console.log(`Mock de ui-batch-latam-backend + Files.com en http://localhost:${PORT} (demora: ${DELAY_MS} ms)`);
+  ROUTES.forEach(([method, pattern]) => console.log(`  ${method} ${pattern.source}`));
 });

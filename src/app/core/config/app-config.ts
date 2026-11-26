@@ -9,6 +9,10 @@ export interface AppConfig {
   apiBaseUrl: string;
   /** Token Bearer para el backend. */
   token: string;
+  /** URL base de Files.com (MFT) del ambiente. '' = rutas relativas (mock vía proxy). */
+  filesBaseUrl: string;
+  /** Carpeta destino fija en Files.com (pruebas). '' = interconnect/{orquestación}/inbound. */
+  mftFolderOverride: string;
 }
 
 export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG');

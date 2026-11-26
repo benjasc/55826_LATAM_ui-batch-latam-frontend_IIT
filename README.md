@@ -32,11 +32,12 @@ ng build                  # build de producción → dist/ui-batch-latam-fronten
 
 ```bash
 npm run mock:api          # terminal 1: mock en :8080 (2 s de demora para ver la carga)
-npm start                 # terminal 2: la UI
+npm run start:mock        # terminal 2: la UI, con Files.com (MFT) también simulado
 ```
+- **`npm start` en vez de `npm run start:mock`**: la UI usa el mock para el backend, pero sube el archivo al **Files.com real de UAT**.
 - **Sin demora**: `$env:MOCK_DELAY_MS=0; npm run mock:api` (PowerShell).
 - **Token**: igual que el backend real, responde 401 si no hay token. En `token.json` sirve cualquier texto, por ejemplo `"local"`.
-- **Endpoints simulados**: `organizations`, `listall` y `batch-processes`.
+- **Endpoints simulados**: `organizations`, `listall`, `batch-processes`, `mft/session` y Files.com (`begin_upload`, la URL de subida y `end`, en partes de 1 MB).
   - Los procesos creados se guardan en memoria mientras el mock esté corriendo.
   - Los datos iniciales están en `mock-api/data/batch-processes.json`. Para ver datos, elige ECICBANCOBOLIVARIANO → modelobolivariano.
 - **Endpoints nuevos**: se agregan en `ROUTES` de `mock-api/server.mjs`.
@@ -45,7 +46,7 @@ npm start                 # terminal 2: la UI
 - **Integrado con el backend**:
   - selección de organización y orquestación (`GET /api/organizations`);
   - Pizarra de Trabajo (`GET /api/listall`);
-  - creación de procesos (`POST /api/batch-processes`).
+  - creación de procesos: subida del archivo a MFT (Files.com) y luego `POST /api/batch-processes`.
 - **Con datos de prueba**: Buscar Procesos y las descargas de Salida / Ver Obs.
 - **Pendiente**:
   - handshake con Liferay;
