@@ -16,16 +16,17 @@ export interface AppConfig {
    */
   filesBaseUrl: string;
   /**
-   * Proxy para la URL prefirmada de subida (S3), por el mismo motivo (CORS).
-   * Si la upload_uri es de `host`, se reescribe a `path` + ruta + query. null = usar la URL tal cual.
+   * Proxies para la URL de subida (upload_uri), por el mismo motivo (CORS). Según la carpeta, Files.com
+   * entrega una URL de S3 (s3.amazonaws.com) o de su propio servidor (files.<ambiente>.../integrations/...).
+   * Si la upload_uri es de `host`, se reescribe a `path` + ruta + query. Lista vacía = usar la URL tal cual (mock).
    */
-  mftStorageProxy: MftStorageProxy | null;
+  mftUploadProxies: MftUploadProxy[];
   /** Carpeta destino fija en Files.com (pruebas). '' = interconnect/{orquestación}/inbound. */
   mftFolderOverride: string;
 }
 
-export interface MftStorageProxy {
-  /** Host de la URL prefirmada que entrega Files.com, por ejemplo s3.amazonaws.com. */
+export interface MftUploadProxy {
+  /** Host de la upload_uri que entrega Files.com, por ejemplo s3.amazonaws.com. */
   host: string;
   /** Ruta del mismo dominio de la UI que reenvía a ese host, por ejemplo /mft-storage. */
   path: string;

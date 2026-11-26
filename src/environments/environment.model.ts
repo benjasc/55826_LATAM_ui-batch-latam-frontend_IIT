@@ -9,8 +9,8 @@ export interface Environment {
    * Vacío = rutas relativas (modo mock: el proxy de ng serve las envía al backend simulado).
    */
   filesBaseUrl: string;
-  /** Proxy de la URL prefirmada de subida (S3). null = usar la URL tal cual (mock). */
-  mftStorageProxy: { host: string; path: string } | null;
+  /** Proxies de la URL de subida (host de la upload_uri → ruta del mismo dominio). [] = usarla tal cual (mock). */
+  mftUploadProxies: { host: string; path: string }[];
   /**
    * Carpeta destino fija en Files.com para pruebas (sin "/" inicial).
    * Vacío = carpeta por orquestación: interconnect/{orquestación}/inbound.

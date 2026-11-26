@@ -8,6 +8,9 @@ import { FilesFileEntity, FilesUploadPart, MftUploadProgress } from '@core/model
 
 const FILES_API = '/api/rest/v1';
 
+/** Headers que el navegador no permite enviar (los maneja él mismo). Igual que el SDK oficial, se omiten. */
+const FORBIDDEN_UPLOAD_HEADERS = ['host', 'content-length', 'connection', 'transfer-encoding'];
+
 /** "/interconnect/x/inbound/" + "a.csv" -> "interconnect/x/inbound/a.csv" (sin "/" inicial ni dobles). */
 export function joinMftPath(folder: string, fileName: string): string {
   return [...folder.split('/'), fileName].filter((segment) => segment.length > 0).join('/');
@@ -100,17 +103,21 @@ export class MftService {
   }
 
   /**
-   * URL donde se envían los bytes. Si hay proxy configurado para el host de la URL prefirmada
-   * (S3), se reescribe a la ruta del mismo dominio: https://s3.amazonaws.com/b/k?firma -> /mft-storage/b/k?firma.
+   * URL donde se envían los bytes. Si hay proxy configurado para el host de la upload_uri, se reescribe
+   * a la ruta del mismo dominio conservando ruta y query (la firma depende de ellas). Por ejemplo:
+   *   https://s3.amazonaws.com/b/k?firma                          -> /mft-storage/b/k?firma
+   *   https://files.uat.latam.equifax.com/integrations/b-2/uploads?x -> /mft-api/integrations/b-2/uploads?x
    */
   storageUrl(uploadUri: string): string {
-    const proxy = this.config.mftStorageProxy;
-    if (!proxy || !/^https?:\/\//i.test(uploadUri)) {
+    if (!/^https?:\/\//i.test(uploadUri)) {
       return uploadUri;
     }
     const url = new URL(uploadUri);
-    if (url.host !== proxy.host) {
-      console.warn(`[mft] La URL de subida es de ${url.host}, que no tiene proxy configurado.`);
+    const proxy = this.config.mftUploadProxies.find((p) => p.host === url.host);
+    if (!proxy) {
+      if (this.config.mftUploadProxies.length > 0) {
+        console.warn(`[mft] La URL de subida es de ${url.host}, que no tiene proxy configurado.`);
+      }
       return uploadUri;
     }
     return `${proxy.path.replace(/\/+$/, '')}${url.pathname}${url.search}`;
@@ -143,7 +150,10 @@ export class MftService {
 
   /** Paso 2: envía los bytes de la parte a la URL prefirmada y devuelve su ETag. */
   private uploadPart(part: FilesUploadPart, chunk: Blob, onProgress: (loaded: number) => void): Observable<string | null> {
-    const headers = new HttpHeaders(part.headers ?? {});
+    const allowed = Object.entries(part.headers ?? {}).filter(
+      ([name]) => !FORBIDDEN_UPLOAD_HEADERS.includes(name.toLowerCase()),
+    );
+    const headers = new HttpHeaders(Object.fromEntries(allowed));
     return this.http
       .request(part.http_method?.toUpperCase() || 'PUT', this.storageUrl(part.upload_uri), {
         body: chunk,

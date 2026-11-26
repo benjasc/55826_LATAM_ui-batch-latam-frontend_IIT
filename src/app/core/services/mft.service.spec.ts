@@ -35,7 +35,7 @@ describe('MftService', () => {
             apiBaseUrl: '',
             token: 't',
             filesBaseUrl: 'https://files.uat.latam.equifax.com',
-            mftStorageProxy: null,
+            mftUploadProxies: [],
             mftFolderOverride: '',
             ...config,
           },
@@ -66,13 +66,44 @@ describe('MftService', () => {
     expect(service.inboundFolder('modelobolivariano')).toBe('interconnect/modelobolivariano/inbound');
   });
 
-  it('reescribe la URL prefirmada de S3 al proxy del mismo dominio, conservando ruta y firma', () => {
-    setup({ mftStorageProxy: { host: 's3.amazonaws.com', path: '/mft-storage' } });
+  it('reescribe la URL de subida (S3 o Files.com) al proxy del mismo dominio, conservando ruta y firma', () => {
+    setup({
+      mftUploadProxies: [
+        { host: 'files.uat.latam.equifax.com', path: '/mft-api' },
+        { host: 's3.amazonaws.com', path: '/mft-storage' },
+      ],
+    });
     expect(service.storageUrl('https://s3.amazonaws.com/objects.example/a%20b.csv?X-Amz-Signature=abc&X-Amz-Expires=900')).toBe(
       '/mft-storage/objects.example/a%20b.csv?X-Amz-Signature=abc&X-Amz-Expires=900',
     );
+    expect(
+      service.storageUrl('https://files.uat.latam.equifax.com/integrations/b-3/uploads?X-Files-Date=1&id=71d&part_number=1'),
+    ).toBe('/mft-api/integrations/b-3/uploads?X-Files-Date=1&id=71d&part_number=1');
     expect(service.storageUrl('https://otro-host.example.com/x')).toBe('https://otro-host.example.com/x');
     expect(service.storageUrl('/mock-files-storage/r/1')).toBe('/mock-files-storage/r/1');
+  });
+
+  it('no envía headers que el navegador prohíbe (Host) pero sí los demás', async () => {
+    setup();
+    service.uploadFile(new File(['a'], 'clientes.csv'), 'interconnect/produbanco/inbound', 'KEY').subscribe();
+    httpMock.expectOne(() => true).flush([
+      {
+        ref: 'r',
+        part_number: 1,
+        partsize: 100,
+        upload_uri: '/s/1',
+        http_method: 'PUT',
+        headers: { Host: 'app-us-east-1.files.com', 'x-extra': 'ok' },
+      },
+    ]);
+    await nextStep();
+    const put = httpMock.expectOne('/s/1');
+    expect(put.request.headers.has('Host')).toBeFalse();
+    expect(put.request.headers.get('x-extra')).toBe('ok');
+    put.flush('', { headers: { ETag: 'e' } });
+    await nextStep();
+    httpMock.expectOne(() => true).flush({ path: 'interconnect/produbanco/inbound/clientes.csv' });
+    await nextStep();
   });
 
   it('sube en una parte: begin_upload → PUT a upload_uri (sin API key) → end', async () => {

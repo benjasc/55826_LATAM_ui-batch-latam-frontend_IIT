@@ -18,9 +18,16 @@ export const environment: Environment = {
    * El navegador no puede llamarlos directo por CORS.
    */
   filesBaseUrl: '/mft-api',
-  mftStorageProxy: { host: 's3.amazonaws.com', path: '/mft-storage' },
-  /** TODO: carpeta de prueba (la única creada en UAT). Luego: vacío → interconnect/{orquestación}/inbound. */
-  mftFolderOverride: 'interconnect/produbanco-iv/inbound',
+  /**
+   * Según la carpeta, la URL de subida es del propio Files.com (/integrations/...) o de S3.
+   * Ambas se reenvían por el proxy de ng serve.
+   */
+  mftUploadProxies: [
+    { host: 'files.uat.latam.equifax.com', path: '/mft-api' },
+    { host: 's3.amazonaws.com', path: '/mft-storage' },
+  ],
+  /** TODO: carpeta de prueba. Luego: vacío → interconnect/{orquestación}/inbound. */
+  mftFolderOverride: 'interconnect/produbanco/inbound',
   /** Solo para datos de prueba: true = el usuario demo es LATAM_UI_BATCH_ADMIN. */
   mockAdmin: true,
 };

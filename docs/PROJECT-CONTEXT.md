@@ -313,12 +313,18 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   Desde Postman o Node funciona porque CORS solo lo aplican los navegadores.
 - **Solución: proxy en el mismo dominio de la UI.** El navegador nunca llama a Files.com ni a S3 directamente:
   - `filesBaseUrl = '/mft-api'`: las llamadas a la API van a la propia UI, que las reenvía a `https://files.<ambiente>.latam.equifax.com`.
-  - `mftStorageProxy = { host: 's3.amazonaws.com', path: '/mft-storage' }`: `MftService.storageUrl()` reescribe la URL prefirmada `https://s3.amazonaws.com/...?firma` a `/mft-storage/...?firma`, conservando la ruta y la query, porque la firma depende de ellas.
+  - **Dos tipos de URL de subida según la carpeta** (verificado el 2026-11-26):
+    - carpetas con almacenamiento nativo, como `produbanco-iv`: la `upload_uri` es de **S3** (`s3.amazonaws.com/...`);
+    - carpetas conectadas a una integración, como `produbanco`: la `upload_uri` es del **propio Files.com** (`files.uat.../integrations/b-N/uploads?...`) y trae `headers: { Host: app-us-east-1.files.com }`. Ese header **no es necesario**: el PUT responde 200 con y sin él.
+  - `mftUploadProxies`: lista de `{ host, path }`. `MftService.storageUrl()` reescribe la `upload_uri` según su host, conservando la ruta y la query, porque la firma depende de ellas:
+    - `files.uat.latam.equifax.com` → `/mft-api`;
+    - `s3.amazonaws.com` → `/mft-storage`.
+  - Los headers que el navegador no permite enviar (`Host`, `Content-Length`, …) se omiten en el PUT, igual que en el SDK oficial.
   - **Local**: el reenvío lo hace `proxy.config.json` (`ng serve`). Se verificó en Chrome: `begin_upload` y `PUT` respondieron 200 con ETag.
   - **Ambientes**: el reenvío lo hará el nginx del contenedor de la UI con `nginx/mft-proxy.conf.template` (variables `MFT_FILES_HOST` y `DNS_RESOLVER`). **Pendiente**: integrarlo cuando se arme el Dockerfile y validarlo con DevOps. Los archivos de hasta 400 MB pasan por el pod de la UI.
   - `apiBaseUrlInterceptor` solo antepone el dominio del backend a `/ui-batch-latam-backend/...`, así que `/mft-api` y `/mft-storage` no se tocan.
 - **Carpeta destino**: `MftService.inboundFolder(orquestación)`. Si `mftFolderOverride` tiene valor, se usa esa carpeta; si no, `interconnect/{orquestación}/inbound`.
-  - En development hoy es `interconnect/produbanco-iv/inbound`, la única carpeta creada en UAT.
+  - En development hoy es `interconnect/produbanco/inbound` (carpeta de integración; usa `/mft-api` y no S3).
   - **Pendiente**: dejar `mftFolderOverride` vacío cuando existan las carpetas por orquestación.
 - **Pasos**:
   1. `POST {files}/api/rest/v1/file_actions/begin_upload/{path}`, con el header `X-FilesAPI-Key` y body `{ size, mkdir_parents: true }`. Devuelve `[{ ref, part_number, partsize, upload_uri, http_method, headers }]`.
@@ -327,6 +333,10 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   3. `POST {files}/api/rest/v1/files/{path}` con `{ action: 'end', ref, etags: [{ etag, part }], size }`, que devuelve el `FileEntity` (`path`).
 - **Codificación de la ruta**: `{path}` va sin "/" inicial y con `encodeURIComponent`, igual que el SDK oficial.
 - **Avance**: se usa el backend **XHR** de `HttpClient` (se quitó `withFetch()`), porque `fetch` no informa el avance de subida.
+- **Red corporativa (inspección SSL)**: en el PC de la empresa, el proxy de `ng serve` (Node) falló hacia `s3.amazonaws.com` con `self-signed certificate in certificate chain`. Node no usa los certificados de Windows.
+  - **Solución en local**: `$env:NODE_OPTIONS="--use-system-ca"` (Node 22+) o `NODE_EXTRA_CA_CERTS` con el certificado raíz corporativo.
+  - **Carpetas de integración** (como `produbanco`): no usan S3, así que no tienen este problema.
+  - **Ambientes**: confirmar con DevOps si los contenedores salen a internet con inspección SSL.
 - **Seguridad**: la API key llega al navegador. Se pedirá al equipo de backend que tenga **permisos mínimos** (solo escribir en las carpetas `inbound`).
 - **Archivo de prueba en UAT**: el 2026-11-26 se subió `prueba_ui_batch_20261126.csv` (2 filas ficticias) a `/interconnect/produbanco-iv/inbound` para validar el flujo.
 

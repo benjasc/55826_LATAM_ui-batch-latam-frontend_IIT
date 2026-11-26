@@ -10,7 +10,7 @@ describe('Interceptores HTTP', () => {
   function setup(config: Pick<AppConfig, 'apiBaseUrl' | 'token'>) {
     TestBed.configureTestingModule({
       providers: [
-        { provide: APP_CONFIG, useValue: { filesBaseUrl: '', mftStorageProxy: null, mftFolderOverride: '', ...config } },
+        { provide: APP_CONFIG, useValue: { filesBaseUrl: '', mftUploadProxies: [], mftFolderOverride: '', ...config } },
         provideHttpClient(withInterceptors([apiBaseUrlInterceptor, authInterceptor])),
         provideHttpClientTesting(),
       ],
