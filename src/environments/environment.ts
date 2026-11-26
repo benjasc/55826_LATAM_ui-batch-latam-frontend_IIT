@@ -7,8 +7,12 @@ export const environment: Environment = {
   apiBaseUrl: '',
   /** En producción el token lo entrega Liferay. */
   token: '',
-  /** TODO: la URL de Files.com cambia por ambiente; definirla con la configuración en tiempo de ejecución (env.js). */
-  filesBaseUrl: '',
+  /**
+   * Files.com se llama a través del nginx de la UI (mismo dominio, sin CORS). El destino real
+   * (https://files.<ambiente>.latam.equifax.com) se configura en nginx por ambiente (ver nginx/mft-proxy.conf.template).
+   */
+  filesBaseUrl: '/mft-api',
+  mftStorageProxy: { host: 's3.amazonaws.com', path: '/mft-storage' },
   mftFolderOverride: '',
   mockAdmin: false,
 };

@@ -10,7 +10,7 @@ describe('Interceptores HTTP', () => {
   function setup(config: Pick<AppConfig, 'apiBaseUrl' | 'token'>) {
     TestBed.configureTestingModule({
       providers: [
-        { provide: APP_CONFIG, useValue: { filesBaseUrl: '', mftFolderOverride: '', ...config } },
+        { provide: APP_CONFIG, useValue: { filesBaseUrl: '', mftStorageProxy: null, mftFolderOverride: '', ...config } },
         provideHttpClient(withInterceptors([apiBaseUrlInterceptor, authInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -40,6 +40,15 @@ describe('Interceptores HTTP', () => {
     http.get('https://mft.latam.equifax.com/api/v2.0/files').subscribe();
 
     const req = httpMock.expectOne('https://mft.latam.equifax.com/api/v2.0/files');
+    expect(req.request.headers.has('Authorization')).toBeFalse();
+    req.flush([]);
+  });
+
+  it('no antepone el dominio del backend a las rutas del proxy de MFT', () => {
+    const { http, httpMock } = setup({ apiBaseUrl: 'https://dev.equifax.cl', token: 'abc' });
+    http.post('/mft-api/api/rest/v1/file_actions/begin_upload/x', {}).subscribe();
+
+    const req = httpMock.expectOne('/mft-api/api/rest/v1/file_actions/begin_upload/x');
     expect(req.request.headers.has('Authorization')).toBeFalse();
     req.flush([]);
   });

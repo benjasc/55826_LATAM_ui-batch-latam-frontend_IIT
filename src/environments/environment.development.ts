@@ -12,8 +12,13 @@ export const environment: Environment = {
   apiBaseUrl: '',
   /** Token de prueba leído de token.json (raíz del proyecto, ignorado por git). */
   token,
-  /** Files.com (MFT) del ambiente UAT. */
-  filesBaseUrl: 'https://files.uat.latam.equifax.com',
+  /**
+   * Files.com (MFT) de UAT a través del proxy de ng serve (proxy.config.json):
+   * /mft-api → https://files.uat.latam.equifax.com y /mft-storage → https://s3.amazonaws.com.
+   * El navegador no puede llamarlos directo por CORS.
+   */
+  filesBaseUrl: '/mft-api',
+  mftStorageProxy: { host: 's3.amazonaws.com', path: '/mft-storage' },
   /** TODO: carpeta de prueba (la única creada en UAT). Luego: vacío → interconnect/{orquestación}/inbound. */
   mftFolderOverride: 'interconnect/produbanco-iv/inbound',
   /** Solo para datos de prueba: true = el usuario demo es LATAM_UI_BATCH_ADMIN. */

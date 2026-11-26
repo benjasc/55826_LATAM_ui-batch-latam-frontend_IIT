@@ -54,7 +54,7 @@
 | Configuración de ejecución (`APP_CONFIG`), token local (`token.json`), proxy e interceptores de URL base y auth | ✅ Hecho |
 | **Handshake con Liferay (token + dominio)** | ❌ Pendiente (stub en `load-app-config.ts`) |
 | **Integración HTTP de Buscar Procesos y descargas (Salida / Ver Obs.)** | ❌ Pendiente (siguen con datos de prueba) |
-| Subida a MFT (Files.com) desde la UI | ✅ Hecho. Falta probarla contra UAT (CORS) y usar la carpeta por orquestación. |
+| Subida a MFT (Files.com) desde la UI | ✅ Hecho y verificado contra UAT, mediante un proxy en el mismo dominio por CORS. Falta: nginx en los ambientes y la carpeta por orquestación. |
 | **Descargas reales (Salida / Ver Obs.)** | ❌ Pendiente |
 | Interceptores de errores globales y correlation id, guard de roles | ❌ Pendiente |
 | Jest, ESLint, Dockerfile, nginx, `env.js` y Jenkins | ❌ Pendiente |
@@ -132,7 +132,8 @@ src/
 │   └── _theme.scss                   # mat.theme + overrides (rojo exacto, botones rectos, campos sin fondo)
 └── styles.scss                       # Importa los parciales + estilos base globales
 scripts/ensure-token.mjs              # Crea token.json vacío si no existe (postinstall / prestart)
-proxy.config.json                     # /ui-batch-latam-backend/** → http://localhost:8080
+proxy.config.json                     # /ui-batch-latam-backend → :8080 · /mft-api → Files.com UAT · /mft-storage → S3
+nginx/mft-proxy.conf.template         # Mismo reenvío de MFT para el nginx de los ambientes
 mock-api/                             # Backend simulado (npm run mock:api): server.mjs + data/*.json
 token.json                            # Token local (NO versionado, en .gitignore)
 ```
@@ -305,7 +306,17 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
 
 ### 8.0.1 Subida a MFT (Files.com)
 - **Fuente**: el flujo se verificó contra la OpenAPI oficial (`https://app.files.com/api/rest/v1/swagger_doc.json`) y el SDK oficial de JavaScript (`Files-com/files-sdk-javascript`, `src/Upload.js`).
-- **URL base** por ambiente: `filesBaseUrl` en `APP_CONFIG`, que hoy sale del environment. UAT: `https://files.uat.latam.equifax.com`. **Pendiente**: definirla en tiempo de ejecución (`env.js`) para cada ambiente.
+- **CORS (verificado el 2026-11-26 contra UAT)**:
+  - la API de Files.com **no responde CORS** a ningún origen (el preflight devuelve 401 sin cabeceras);
+  - el almacenamiento S3 de la URL prefirmada **solo acepta los dominios de Files.com** (`localhost` recibe 403).
+
+  Desde Postman o Node funciona porque CORS solo lo aplican los navegadores.
+- **Solución: proxy en el mismo dominio de la UI.** El navegador nunca llama a Files.com ni a S3 directamente:
+  - `filesBaseUrl = '/mft-api'`: las llamadas a la API van a la propia UI, que las reenvía a `https://files.<ambiente>.latam.equifax.com`.
+  - `mftStorageProxy = { host: 's3.amazonaws.com', path: '/mft-storage' }`: `MftService.storageUrl()` reescribe la URL prefirmada `https://s3.amazonaws.com/...?firma` a `/mft-storage/...?firma`, conservando la ruta y la query, porque la firma depende de ellas.
+  - **Local**: el reenvío lo hace `proxy.config.json` (`ng serve`). Se verificó en Chrome: `begin_upload` y `PUT` respondieron 200 con ETag.
+  - **Ambientes**: el reenvío lo hará el nginx del contenedor de la UI con `nginx/mft-proxy.conf.template` (variables `MFT_FILES_HOST` y `DNS_RESOLVER`). **Pendiente**: integrarlo cuando se arme el Dockerfile y validarlo con DevOps. Los archivos de hasta 400 MB pasan por el pod de la UI.
+  - `apiBaseUrlInterceptor` solo antepone el dominio del backend a `/ui-batch-latam-backend/...`, así que `/mft-api` y `/mft-storage` no se tocan.
 - **Carpeta destino**: `MftService.inboundFolder(orquestación)`. Si `mftFolderOverride` tiene valor, se usa esa carpeta; si no, `interconnect/{orquestación}/inbound`.
   - En development hoy es `interconnect/produbanco-iv/inbound`, la única carpeta creada en UAT.
   - **Pendiente**: dejar `mftFolderOverride` vacío cuando existan las carpetas por orquestación.
@@ -316,9 +327,8 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   3. `POST {files}/api/rest/v1/files/{path}` con `{ action: 'end', ref, etags: [{ etag, part }], size }`, que devuelve el `FileEntity` (`path`).
 - **Codificación de la ruta**: `{path}` va sin "/" inicial y con `encodeURIComponent`, igual que el SDK oficial.
 - **Avance**: se usa el backend **XHR** de `HttpClient` (se quitó `withFetch()`), porque `fetch` no informa el avance de subida.
-- **Riesgos que hay que verificar en UAT**:
-  - **CORS**: Files.com debe aceptar llamadas desde el dominio de la UI, y la URL de subida debe exponer el header `ETag`. Si no, el navegador bloquea la llamada (error de conexión, status 0).
-  - **Seguridad**: la API key llega al navegador. Se pedirá al equipo de backend que tenga **permisos mínimos** (solo escribir en las carpetas `inbound`).
+- **Seguridad**: la API key llega al navegador. Se pedirá al equipo de backend que tenga **permisos mínimos** (solo escribir en las carpetas `inbound`).
+- **Archivo de prueba en UAT**: el 2026-11-26 se subió `prueba_ui_batch_20261126.csv` (2 filas ficticias) a `/interconnect/produbanco-iv/inbound` para validar el flujo.
 
 ### 8.1 Handshake con Liferay (se copia de 10490 / 11919, `src/main.ts`)
 La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 10490:

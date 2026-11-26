@@ -99,6 +99,23 @@ export class MftService {
     });
   }
 
+  /**
+   * URL donde se envían los bytes. Si hay proxy configurado para el host de la URL prefirmada
+   * (S3), se reescribe a la ruta del mismo dominio: https://s3.amazonaws.com/b/k?firma -> /mft-storage/b/k?firma.
+   */
+  storageUrl(uploadUri: string): string {
+    const proxy = this.config.mftStorageProxy;
+    if (!proxy || !/^https?:\/\//i.test(uploadUri)) {
+      return uploadUri;
+    }
+    const url = new URL(uploadUri);
+    if (url.host !== proxy.host) {
+      console.warn(`[mft] La URL de subida es de ${url.host}, que no tiene proxy configurado.`);
+      return uploadUri;
+    }
+    return `${proxy.path.replace(/\/+$/, '')}${url.pathname}${url.search}`;
+  }
+
   private filesUrl(resource: string, path: string): string {
     return `${this.config.filesBaseUrl.replace(/\/+$/, '')}${FILES_API}/${resource}/${encodeURIComponent(path)}`;
   }
@@ -128,7 +145,7 @@ export class MftService {
   private uploadPart(part: FilesUploadPart, chunk: Blob, onProgress: (loaded: number) => void): Observable<string | null> {
     const headers = new HttpHeaders(part.headers ?? {});
     return this.http
-      .request(part.http_method?.toUpperCase() || 'PUT', part.upload_uri, {
+      .request(part.http_method?.toUpperCase() || 'PUT', this.storageUrl(part.upload_uri), {
         body: chunk,
         headers,
         observe: 'events',

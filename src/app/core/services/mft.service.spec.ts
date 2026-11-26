@@ -35,6 +35,7 @@ describe('MftService', () => {
             apiBaseUrl: '',
             token: 't',
             filesBaseUrl: 'https://files.uat.latam.equifax.com',
+            mftStorageProxy: null,
             mftFolderOverride: '',
             ...config,
           },
@@ -63,6 +64,15 @@ describe('MftService', () => {
     TestBed.resetTestingModule();
     setup();
     expect(service.inboundFolder('modelobolivariano')).toBe('interconnect/modelobolivariano/inbound');
+  });
+
+  it('reescribe la URL prefirmada de S3 al proxy del mismo dominio, conservando ruta y firma', () => {
+    setup({ mftStorageProxy: { host: 's3.amazonaws.com', path: '/mft-storage' } });
+    expect(service.storageUrl('https://s3.amazonaws.com/objects.example/a%20b.csv?X-Amz-Signature=abc&X-Amz-Expires=900')).toBe(
+      '/mft-storage/objects.example/a%20b.csv?X-Amz-Signature=abc&X-Amz-Expires=900',
+    );
+    expect(service.storageUrl('https://otro-host.example.com/x')).toBe('https://otro-host.example.com/x');
+    expect(service.storageUrl('/mock-files-storage/r/1')).toBe('/mock-files-storage/r/1');
   });
 
   it('sube en una parte: begin_upload → PUT a upload_uri (sin API key) → end', async () => {

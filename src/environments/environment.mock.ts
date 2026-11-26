@@ -10,6 +10,7 @@ export const environment: Environment = {
   token,
   /** Vacío: /api/rest/v1/** y /mock-files-storage/** van por el proxy al mock (localhost:8080). */
   filesBaseUrl: '',
+  mftStorageProxy: null,
   mftFolderOverride: '',
   mockAdmin: true,
 };

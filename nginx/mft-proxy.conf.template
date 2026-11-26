@@ -1,0 +1,52 @@
+# -----------------------------------------------------------------------------
+# Reenvío a MFT (Files.com) desde el MISMO dominio de la UI.
+#
+# Por qué: la API de Files.com no responde CORS y su almacenamiento (S3) solo acepta
+# orígenes de Files.com, así que el navegador no puede llamarlos directamente.
+# La UI llama a /mft-api y /mft-storage en su propio dominio y nginx los reenvía.
+# En local lo mismo lo hace el proxy de ng serve (proxy.config.json).
+#
+# Uso: incluir estas locations dentro del bloque `server` del nginx de la UI.
+# Variables (se reemplazan con envsubst al iniciar el contenedor, por ambiente):
+#   ${MFT_FILES_HOST}  host de Files.com del ambiente, p. ej. files.uat.latam.equifax.com
+#   ${DNS_RESOLVER}    DNS del cluster (requerido por proxy_pass con variables), p. ej. kube-dns
+#
+# IMPORTANTE (validar con DevOps): los archivos de hasta 400 MB pasan por el pod de la UI.
+# -----------------------------------------------------------------------------
+
+resolver ${DNS_RESOLVER} valid=300s ipv6=off;
+
+# API de Files.com: begin_upload y end (header X-FilesAPI-Key)
+location /mft-api/ {
+    # $request_uri conserva la codificación original de la ruta del archivo (%2F, espacios, etc.)
+    if ($request_uri ~ ^/mft-api(/.*)$) {
+        set $mft_api_uri $1;
+    }
+    proxy_pass https://${MFT_FILES_HOST}$mft_api_uri;
+    proxy_set_header Host ${MFT_FILES_HOST};
+    proxy_ssl_server_name on;
+    # Nunca reenviar el token del backend ni cookies de la UI a Files.com
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_set_header Origin "";
+    client_max_body_size 1m;
+}
+
+# URL prefirmada de subida (S3): bytes del archivo por partes
+location /mft-storage/ {
+    # $request_uri conserva ruta y query exactos: la firma de S3 depende de ellos
+    if ($request_uri ~ ^/mft-storage(/.*)$) {
+        set $mft_storage_uri $1;
+    }
+    proxy_pass https://s3.amazonaws.com$mft_storage_uri;
+    proxy_set_header Host s3.amazonaws.com;
+    proxy_ssl_server_name on;
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_set_header Origin "";
+    # Envía los bytes a S3 a medida que llegan (sin guardar el archivo completo en el pod)
+    proxy_request_buffering off;
+    client_max_body_size 410m;
+    proxy_send_timeout 300s;
+    proxy_read_timeout 300s;
+}

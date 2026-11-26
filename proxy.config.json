@@ -16,5 +16,23 @@
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
+  },
+  "/mft-api/**": {
+    "target": "https://files.uat.latam.equifax.com",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/mft-api": ""
+    },
+    "logLevel": "debug"
+  },
+  "/mft-storage/**": {
+    "target": "https://s3.amazonaws.com",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/mft-storage": ""
+    },
+    "logLevel": "debug"
   }
 }

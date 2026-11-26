@@ -5,10 +5,12 @@ export interface Environment {
   /** Token usado en modo local (token.json). */
   token: string;
   /**
-   * URL base de Files.com (MFT) del ambiente, por ejemplo https://files.uat.latam.equifax.com.
+   * URL base de la API de Files.com (MFT): ruta del mismo dominio que reenvía el servidor de la UI ('/mft-api').
    * Vacío = rutas relativas (modo mock: el proxy de ng serve las envía al backend simulado).
    */
   filesBaseUrl: string;
+  /** Proxy de la URL prefirmada de subida (S3). null = usar la URL tal cual (mock). */
+  mftStorageProxy: { host: string; path: string } | null;
   /**
    * Carpeta destino fija en Files.com para pruebas (sin "/" inicial).
    * Vacío = carpeta por orquestación: interconnect/{orquestación}/inbound.

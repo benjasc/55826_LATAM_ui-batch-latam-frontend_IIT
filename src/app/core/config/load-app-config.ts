@@ -24,6 +24,7 @@ export async function loadAppConfig(): Promise<AppConfig> {
       apiBaseUrl: environment.apiBaseUrl,
       token: localToken,
       filesBaseUrl: environment.filesBaseUrl,
+      mftStorageProxy: environment.mftStorageProxy,
       mftFolderOverride: environment.mftFolderOverride,
     };
   }
@@ -42,6 +43,7 @@ async function loadFromLiferay(): Promise<AppConfig> {
     apiBaseUrl: '',
     token: '',
     filesBaseUrl: environment.filesBaseUrl,
+    mftStorageProxy: environment.mftStorageProxy,
     mftFolderOverride: environment.mftFolderOverride,
   };
 }
