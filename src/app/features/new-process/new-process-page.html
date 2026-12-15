@@ -2,11 +2,11 @@
   <h1 class="page-title">Nuevo Procesamiento</h1>
 
   <div class="upload">
-    <p class="upload-label">Ingrese archivo en formato csv:</p>
+    <p class="upload-label">Ingrese archivo en formato csv o txt:</p>
 
     <div class="file-row">
       <!-- Input nativo oculto: se abre con el botón "Seleccionar archivo" -->
-      <input #fileInput type="file" accept=".csv" hidden (change)="onFileSelected($event)" />
+      <input #fileInput type="file" accept=".csv,.txt" hidden (change)="onFileSelected($event)" />
 
       <div class="file-box" [class.file-box--error]="fileError()">
         <button mat-stroked-button type="button" (click)="openFilePicker()" [disabled]="uploading()">

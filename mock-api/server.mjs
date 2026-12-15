@@ -83,18 +83,26 @@ const ROUTES = [
     const context = contextFrom(req);
     if (!context) return MISSING_CONTEXT;
     const json = body ? JSON.parse(body.toString('utf8')) : undefined;
-    if (!json?.filename || !Number.isInteger(json.recordsQuantity) || json.recordsQuantity <= 0) {
-      return { status: 400, body: { message: 'Body inválido: se espera { filename, recordsQuantity > 0 }.' } };
+    if (
+      !json?.fileName ||
+      !json?.uniqueFileName ||
+      !Number.isInteger(json.recordsQuantity) ||
+      json.recordsQuantity < 0
+    ) {
+      return {
+        status: 400,
+        body: { message: 'Body inválido: se espera { fileName, uniqueFileName, recordsQuantity >= 0 }.' },
+      };
     }
     const created = {
       id: Math.max(0, ...processes.map((p) => p.id)) + 1,
-      fileName: json.filename,
+      fileName: json.fileName,
       fileProcess: null,
       recordsQuantity: json.recordsQuantity,
       createdAt: new Date().toISOString(),
       processDate: null,
       processEndDate: null,
-      uuid: null,
+      uniqueFileName: json.uniqueFileName,
       statusCode: '001',
       status: 'PENDIENTE',
       ...context,

@@ -55,7 +55,8 @@ export interface BatchProcessDto {
   createdAt?: string | null;
   processDate?: string | null;
   processEndDate?: string | null;
-  uuid?: string | null;
+  /** Nombre único del archivo en el bucket; el backend lo usa para asociar los eventos de Pub/Sub. */
+  uniqueFileName?: string | null;
   statusCode: string;
   status: string;
   organization: string;
@@ -68,7 +69,11 @@ export interface BatchProcessDto {
 
 /** Body de POST /api/batch-processes. */
 export interface CreateBatchProcessRequest {
-  filename: string;
+  /** Nombre original del archivo que eligió el usuario. */
+  fileName: string;
+  /** Nombre único con que se subió el archivo al bucket (sin `.rle`). */
+  uniqueFileName: string;
+  /** Cantidad de registros (entero >= 0). */
   recordsQuantity: number;
 }
 
@@ -99,12 +104,18 @@ export interface ProcessSearchCriteria {
   endDate: Date;
 }
 
-/** "Salida" se habilita cuando el backend informa que hay archivo de salida. */
+/**
+ * "Salida" se habilita cuando el backend informa que hay archivo de salida.
+ * TODO (temporal): también con el proceso FINALIZADO, mientras la descarga sea simulada.
+ */
 export function canDownloadOutput(process: BatchProcess): boolean {
-  return process.hasSuccess;
+  return process.hasSuccess || process.status === ProcessStatus.Finished;
 }
 
-/** "Ver Obs." se habilita cuando el backend informa que hay archivo de observaciones. */
+/**
+ * "Ver Obs." se habilita cuando el backend informa que hay archivo de observaciones.
+ * TODO (temporal): también con el proceso FINALIZADO, mientras la descarga sea simulada.
+ */
 export function canDownloadObservations(process: BatchProcess): boolean {
-  return process.hasErrors;
+  return process.hasErrors || process.status === ProcessStatus.Finished;
 }

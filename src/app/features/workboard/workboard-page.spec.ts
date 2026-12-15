@@ -10,7 +10,7 @@ import {
 } from '@core/models/batch-process.model';
 import { BatchProcessService } from '@core/services/batch-process.service';
 import { ContextService } from '@core/services/context.service';
-import { WorkboardPage } from './workboard-page';
+import { WORKBOARD_REFRESH_MS, WorkboardPage } from './workboard-page';
 
 function process(
   id: number,
@@ -40,10 +40,17 @@ const PROCESSES: BatchProcess[] = [
 
 describe('Reglas de descarga', () => {
   it('Salida y Ver Obs. dependen de lo que informa el backend (hasSuccess / hasErrors)', () => {
-    expect(canDownloadOutput(process(1, ProcessStatus.Finished, '', { hasSuccess: true }))).toBeTrue();
-    expect(canDownloadOutput(process(1, ProcessStatus.Finished, ''))).toBeFalse();
+    expect(canDownloadOutput(process(1, ProcessStatus.Cancelled, '', { hasSuccess: true }))).toBeTrue();
+    expect(canDownloadOutput(process(1, ProcessStatus.Cancelled, ''))).toBeFalse();
     expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, '', { hasErrors: true }))).toBeTrue();
-    expect(canDownloadObservations(process(1, ProcessStatus.Finished, ''))).toBeFalse();
+    expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, ''))).toBeFalse();
+  });
+
+  it('temporal: con el proceso FINALIZADO se habilitan ambas, aunque el backend no informe archivos', () => {
+    expect(canDownloadOutput(process(1, ProcessStatus.Finished, ''))).toBeTrue();
+    expect(canDownloadObservations(process(1, ProcessStatus.Finished, ''))).toBeTrue();
+    expect(canDownloadOutput(process(1, ProcessStatus.Execution, ''))).toBeFalse();
+    expect(canDownloadObservations(process(1, ProcessStatus.Pending, ''))).toBeFalse();
   });
 });
 
@@ -71,6 +78,39 @@ describe('WorkboardPage', () => {
     expect(getProcesses).toHaveBeenCalledWith('ORG', 'm');
   });
 
+  it('no tiene botón Actualizar: la lista se recarga sola cada WORKBOARD_REFRESH_MS', async () => {
+    jasmine.clock().install();
+    try {
+      const el = await render();
+      expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.includes('Actualizar'))).toBeFalse();
+      expect(getProcesses).toHaveBeenCalledTimes(1);
+
+      jasmine.clock().tick(WORKBOARD_REFRESH_MS);
+      TestBed.tick();
+      expect(getProcesses).toHaveBeenCalledTimes(2);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('no recarga mientras la pestaña está oculta', async () => {
+    jasmine.clock().install();
+    const visibility = spyOnProperty(document, 'visibilityState').and.returnValue('hidden');
+    try {
+      await render();
+      jasmine.clock().tick(WORKBOARD_REFRESH_MS * 2);
+      TestBed.tick();
+      expect(getProcesses).toHaveBeenCalledTimes(1);
+
+      visibility.and.returnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      TestBed.tick();
+      expect(getProcesses).toHaveBeenCalledTimes(2);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('ordena más recientes primero con número correlativo descendente', async () => {
     const el = await render();
     const cells = dataRows(el).map((r) => [r.children[0].textContent?.trim(), r.children[1].textContent?.trim()]);
@@ -83,7 +123,7 @@ describe('WorkboardPage', () => {
 
   it('muestra el nombre del estado que envía el API', async () => {
     const el = await render();
-    const labels = Array.from(el.querySelectorAll('app-status-badge')).map((b) => b.textContent?.trim());
+    const labels = Array.from(el.querySelectorAll('app-status-badge .badge__label')).map((b) => b.textContent?.trim());
     expect(labels).toEqual(['CANCELADO', 'PENDIENTE', 'FINALIZADO']);
   });
 

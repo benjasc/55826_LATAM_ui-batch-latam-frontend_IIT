@@ -20,12 +20,16 @@ export interface FilesUploadPart {
 /** Respuesta de Files.com al finalizar la subida (FileEntity), solo los campos que usa la UI. */
 export interface FilesFileEntity {
   path: string;
+  /** Nombre final del archivo. Puede diferir del subido si la carpeta lo renombra. */
+  display_name?: string;
   size?: number;
 }
 
-/** Avance de la subida a MFT. `path` llega solo al terminar. */
+/** Avance de la subida a MFT. `path` y `uniqueFileName` llegan solo al terminar. */
 export interface MftUploadProgress {
   loaded: number;
   total: number;
   path?: string;
+  /** Nombre único con que quedó el archivo en el bucket (sin `.rle`). */
+  uniqueFileName?: string;
 }

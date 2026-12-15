@@ -13,7 +13,7 @@ describe('StatusBadge', () => {
 
   it('muestra el texto del API y el color según el código', () => {
     const pending = render('001', 'PENDIENTE');
-    expect(pending.textContent?.trim()).toBe('PENDIENTE');
+    expect(pending.querySelector('.badge__label')?.textContent?.trim()).toBe('PENDIENTE');
     expect(pending.classList).toContain('badge--pending');
 
     expect(render('004', 'FINALIZADO').classList).toContain('badge--finished');
@@ -22,11 +22,28 @@ describe('StatusBadge', () => {
 
   it('un código no contemplado usa el color neutro pero muestra el texto del API', () => {
     const span = render('009', 'REPROCESANDO');
-    expect(span.textContent?.trim()).toBe('REPROCESANDO');
+    expect(span.querySelector('.badge__label')?.textContent?.trim()).toBe('REPROCESANDO');
     expect(span.classList).toContain('badge--unknown');
   });
 
   it('si el API no envía el nombre, muestra "Desconocido"', () => {
-    expect(render('001', '').textContent?.trim()).toBe('Desconocido');
+    expect(render('001', '').querySelector('.badge__label')?.textContent?.trim()).toBe('Desconocido');
+  });
+
+  it('VALIDACIÓN y EJECUCIÓN se muestran en curso: punto con onda animada', () => {
+    for (const code of ['002', '003']) {
+      const span = render(code, 'EN CURSO');
+      expect(span.classList).toContain('badge--active');
+      expect(span.querySelector('.badge__dot')?.classList).not.toContain('badge__dot--hollow');
+    }
+  });
+
+  it('los estados que no están en curso no se animan; PENDIENTE y desconocido llevan punto hueco', () => {
+    const hollow = ['001', '004', '005', '009'].map((code) => {
+      const span = render(code, 'X');
+      expect(span.classList).not.toContain('badge--active');
+      return span.querySelector('.badge__dot')?.classList.contains('badge__dot--hollow');
+    });
+    expect(hollow).toEqual([true, false, false, true]);
   });
 });

@@ -1,14 +1,22 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, viewChild } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { DOCUMENT, DatePipe, DecimalPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  NgZone,
+  computed,
+  effect,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { MatIconModule } from '@angular/material/icon';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { of } from 'rxjs';
+import { filter, fromEvent, interval, merge, of } from 'rxjs';
 
 import {
   BatchProcess,
@@ -19,6 +27,9 @@ import { BatchProcessService } from '@core/services/batch-process.service';
 import { ContextService } from '@core/services/context.service';
 import { StatusBadge } from '@shared/components/status-badge/status-badge';
 import { saveFile, withSuffix } from '@shared/utils/save-file';
+
+/** Cada cuánto se recarga sola la lista de procesos. */
+export const WORKBOARD_REFRESH_MS = 15_000;
 
 /** Fila de la tabla: proceso + número correlativo y permisos de descarga ya calculados. */
 interface WorkboardRow extends BatchProcess {
@@ -35,7 +46,6 @@ interface WorkboardRow extends BatchProcess {
     RouterLink,
     MatButtonModule,
     MatExpansionModule,
-    MatIconModule,
     MatPaginatorModule,
     MatProgressBarModule,
     MatTableModule,
@@ -59,10 +69,13 @@ export class WorkboardPage {
     'observations',
   ];
   protected readonly pageSizeOptions = [15, 30, 50];
+  private readonly document = inject(DOCUMENT);
+  private readonly zone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Procesos del usuario (el backend los filtra por el usuario del token).
-   * Se recarga sola al cambiar la organización u orquestación.
+   * Se recarga sola al cambiar la organización u orquestación, y cada WORKBOARD_REFRESH_MS.
    */
   protected readonly processes = rxResource({
     params: () => {
@@ -75,6 +88,9 @@ export class WorkboardPage {
     stream: ({ params }) =>
       params ? this.processService.getProcesses(params.organization, params.orchestration) : of([]),
   });
+
+  /** Barra de carga solo cuando no hay datos que mostrar: la recarga automática no hace parpadear la tabla. */
+  protected readonly showLoading = computed(() => this.processes.isLoading() && !this.processes.hasValue());
 
   /** Más recientes primero; el número correlativo más alto es el más reciente. */
   protected readonly rows = computed<WorkboardRow[]>(() => {
@@ -90,6 +106,8 @@ export class WorkboardPage {
   });
 
   protected readonly dataSource = new MatTableDataSource<WorkboardRow>([]);
+  /** Reutiliza las filas entre recargas: las animaciones de estado no se reinician cada 15 s. */
+  protected readonly trackById = (_: number, row: WorkboardRow): number => row.id;
   private readonly paginator = viewChild(MatPaginator);
 
   constructor() {
@@ -99,6 +117,17 @@ export class WorkboardPage {
     effect(() => {
       this.dataSource.paginator = this.paginator() ?? null;
     });
+
+    // Recarga periódica, solo con la pestaña visible; al volver a la pestaña recarga de inmediato.
+    // Fuera de la zona de Angular: un setInterval dentro de ella deja la app "inestable" para siempre.
+    this.zone.runOutsideAngular(() =>
+      merge(interval(WORKBOARD_REFRESH_MS), fromEvent(this.document, 'visibilitychange'))
+        .pipe(
+          filter(() => this.document.visibilityState === 'visible' && !this.processes.isLoading()),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe(() => this.zone.run(() => this.processes.reload())),
+    );
   }
 
   protected refresh(): void {

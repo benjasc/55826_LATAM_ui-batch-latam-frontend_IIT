@@ -76,16 +76,17 @@ export class BatchProcessService {
   }
 
   /**
-   * Registra un nuevo proceso batch (estado PENDIENTE) con el nombre del archivo y su cantidad de registros.
-   * TODO: la subida del archivo a MFT será un paso posterior.
+   * Registra un nuevo proceso batch (estado PENDIENTE) después de subir el archivo a MFT.
+   * `uniqueFileName` es el nombre con que quedó el archivo en el bucket.
    */
   createProcess(
     organization: string,
     orchestration: string,
     fileName: string,
+    uniqueFileName: string,
     recordsQuantity: number,
   ): Observable<BatchProcess> {
-    const body: CreateBatchProcessRequest = { filename: fileName, recordsQuantity };
+    const body: CreateBatchProcessRequest = { fileName, uniqueFileName, recordsQuantity };
     return this.http
       .post<BatchProcessDto>(API.batchProcesses, body, { headers: contextHeaders(organization, orchestration) })
       .pipe(map(toBatchProcess));

@@ -26,8 +26,11 @@ export const environment: Environment = {
     { host: 'files.uat.latam.equifax.com', path: '/mft-api' },
     { host: 's3.amazonaws.com', path: '/mft-storage' },
   ],
-  /** TODO: carpeta de prueba. Luego: vacío → interconnect/{orquestación}/inbound. */
-  mftFolderOverride: 'interconnect/produbanco/inbound',
+  /**
+   * TODO: carpeta de prueba. Luego: vacío → interconnect/{orquestación}/inbound.
+   * No usar interconnect/produbanco/inbound: tiene remote_server_mount y el archivo no se ve en Files.com.
+   */
+  mftFolderOverride: 'interconnect/produbanco-iv/inbound',
   /** Solo para datos de prueba: true = el usuario demo es LATAM_UI_BATCH_ADMIN. */
   mockAdmin: true,
 };

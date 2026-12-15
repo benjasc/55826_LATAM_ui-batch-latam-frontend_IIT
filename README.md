@@ -19,6 +19,9 @@ npm start                 # http://localhost:4200 (proxy /ui-batch-latam-backend
 ng test --watch=false     # pruebas unitarias
 ng build                  # build de producción → dist/ui-batch-latam-frontend
 ```
+> **Usa `npm start`, no `ng serve` directo.** `npm start` arranca Node con `--use-system-ca` para que el proxy hacia S3 (subida a MFT) funcione en la red corporativa. Con `ng serve` directo, la subida falla con `self-signed certificate in certificate chain`.
+>
+> La carpeta MFT de pruebas es `interconnect/produbanco-iv/inbound` (`mftFolderOverride`). Ver la §11 de `docs/PROJECT-CONTEXT.md`.
 
 ## Token y backend en local
 1. Levanta el backend `ui-batch-latam-backend` en `http://localhost:8080`.

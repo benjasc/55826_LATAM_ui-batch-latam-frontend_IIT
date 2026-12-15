@@ -54,6 +54,8 @@ Este repo contiene **UI Batch LATAM** (Equifax), una SPA en Angular 20 que corre
   - `authInterceptor` agrega el token.
 - **Mock**: cada endpoint integrado se agrega también al backend simulado (`mock-api/server.mjs` → `ROUTES` + datos en `mock-api/data/`).
 - **MFT (Files.com)**: la subida está en `core/services/mft.service.ts` y sigue el flujo oficial `begin_upload` → PUT → `end` (ver §8.0.1 de PROJECT-CONTEXT). La URL base y la carpeta vienen de `APP_CONFIG` (`filesBaseUrl`, `mftUploadProxies`, `mftFolderOverride`). **Nunca llamar a Files.com ni a S3 directamente desde el navegador** (CORS): siempre a través de `/mft-api` y `/mft-storage` del mismo dominio. La `upload_uri` puede ser de S3 o del propio Files.com, según la carpeta. La API key nunca se guarda ni se registra en logs.
+  - **Carpeta de pruebas en UAT**: `interconnect/produbanco-iv/inbound`. No usar `interconnect/produbanco/inbound`: tiene un `remote_server_mount` y el archivo no se ve en Files.com (ver §11 de PROJECT-CONTEXT).
+  - **Local**: levantar con `npm start` (incluye `node --use-system-ca`), no con `ng serve` directo. Sin esa opción, el proxy hacia S3 falla por la inspección SSL corporativa.
 - **Headers de contexto**: los endpoints de procesos requieren `organization` y `orchestration`. Se envían con `contextHeaders()` en el servicio.
 - **DTO**: cada respuesta del backend tiene su `*Dto` y una función `to*()` que la convierte al modelo del front. Las pantallas nunca usan DTOs.
 - No escribir hosts de backend a mano.

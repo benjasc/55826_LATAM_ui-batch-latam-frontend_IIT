@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { APP_CONFIG, AppConfig } from '@core/config/app-config';
 import { MftUploadProgress } from '@core/models/mft.model';
-import { MftService, joinMftPath } from './mft.service';
+import { MftService, joinMftPath, toUniqueFileName } from './mft.service';
 
 const FILES = 'https://files.uat.latam.equifax.com/api/rest/v1';
 const PATH = 'interconnect/produbanco-iv/inbound/clientes.csv';
@@ -17,6 +17,17 @@ describe('joinMftPath', () => {
   it('une carpeta y archivo sin "/" inicial ni dobles', () => {
     expect(joinMftPath('/interconnect/x/inbound/', 'a.csv')).toBe('interconnect/x/inbound/a.csv');
     expect(joinMftPath('interconnect/x/inbound', 'a.csv')).toBe('interconnect/x/inbound/a.csv');
+  });
+});
+
+describe('toUniqueFileName', () => {
+  it('usa display_name sin .rle', () => {
+    expect(toUniqueFileName({ path: 'x/inbound/a.csv', display_name: 'BATH_a2026.csv.rle' })).toBe('BATH_a2026.csv');
+    expect(toUniqueFileName({ path: 'x/inbound/a.csv', display_name: 'BATH_a2026.csv' })).toBe('BATH_a2026.csv');
+  });
+
+  it('si no viene display_name, usa el último segmento de path', () => {
+    expect(toUniqueFileName({ path: 'x/inbound/BATH_a.csv.RLE' })).toBe('BATH_a.csv');
   });
 });
 
@@ -152,11 +163,16 @@ describe('MftService', () => {
       etags: [{ etag: '"etag-1"', part: 1 }],
       size: file.size,
     });
-    end.flush({ path: PATH, size: file.size });
+    end.flush({ path: PATH, display_name: 'BATHICLAT62161UAT_clientes20261208171659000.csv.rle', size: file.size });
     await nextStep();
 
     expect(progress[0]).toEqual({ loaded: 4, total: file.size });
-    expect(progress.at(-1)).toEqual({ loaded: file.size, total: file.size, path: PATH });
+    expect(progress.at(-1)).toEqual({
+      loaded: file.size,
+      total: file.size,
+      path: PATH,
+      uniqueFileName: 'BATHICLAT62161UAT_clientes20261208171659000.csv',
+    });
     expect(completed).toBeTrue();
   });
 

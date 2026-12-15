@@ -17,13 +17,23 @@ export function joinMftPath(folder: string, fileName: string): string {
 }
 
 /**
+ * Nombre único del archivo en el bucket a partir de la respuesta final de Files.com:
+ * `display_name` (o, si no viene, el último segmento de `path`) sin la extensión `.rle`.
+ */
+export function toUniqueFileName(file: FilesFileEntity): string {
+  const name = file.display_name?.trim() || file.path.split('/').filter((s) => s.length > 0).at(-1) || '';
+  return name.replace(/\.rle$/i, '');
+}
+
+/**
  * Subida de archivos a MFT (Files.com) desde el navegador.
  *
  * Flujo oficial de Files.com (OpenAPI + SDK oficial de JavaScript):
  *  1. POST {files}/api/rest/v1/file_actions/begin_upload/{path}  (X-FilesAPI-Key) -> parte 1 (upload_uri, partsize, ref)
  *  2. PUT upload_uri con los bytes de la parte (URL prefirmada, SIN API key) -> ETag.
  *     Si el archivo es más grande que partsize, se pide la siguiente parte con begin_upload { part, ref }.
- *  3. POST {files}/api/rest/v1/files/{path} { action: 'end', ref, etags, size } -> archivo final.
+ *  3. POST {files}/api/rest/v1/files/{path} { action: 'end', ref, etags, size } -> archivo final
+ *     (su `display_name` es el nombre único que se registra en el backend).
  * Si ya existe un archivo con el mismo nombre en la carpeta, Files.com lo sobrescribe (decisión del equipo).
  */
 @Injectable({ providedIn: 'root' })
@@ -41,7 +51,7 @@ export class MftService {
     return this.config.mftFolderOverride || `interconnect/${orchestration}/inbound`;
   }
 
-  /** Sube el archivo a la carpeta indicada, emitiendo el avance. La última emisión trae `path`. */
+  /** Sube el archivo a la carpeta indicada, emitiendo el avance. La última emisión trae `path` y `uniqueFileName`. */
   uploadFile(file: File, folder: string, apiKey: string): Observable<MftUploadProgress> {
     return new Observable<MftUploadProgress>((subscriber) => {
       let current: Subscription | undefined;
@@ -89,7 +99,8 @@ export class MftService {
         }
 
         const result = await run(this.endUpload(path, apiKey, { action: 'end', ref, etags, size: total }));
-        subscriber.next({ loaded: total, total, path: result.path ?? path });
+        const finalFile: FilesFileEntity = { ...result, path: result?.path ?? path };
+        subscriber.next({ loaded: total, total, path: finalFile.path, uniqueFileName: toUniqueFileName(finalFile) });
         subscriber.complete();
       };
 

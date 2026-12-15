@@ -69,7 +69,7 @@ export class NewProcessPage {
 
   protected readonly requirements = [
     'El archivo no debe venir vacío.',
-    'El archivo debe estar en formato csv.',
+    'El archivo debe estar en formato csv o txt.',
     'El nombre del archivo debe tener más de 3 letras, además de su extensión.',
   ];
 

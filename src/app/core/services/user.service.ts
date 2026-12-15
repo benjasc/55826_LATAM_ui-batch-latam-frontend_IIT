@@ -6,9 +6,9 @@ import { CurrentUser, Role, User } from '@core/models/user.model';
 
 /** Usuarios de prueba de cada organización. El id 1 es el usuario actual. */
 export const MOCK_USERS: User[] = [
-  { id: 1, userId: 'usuario.demo', name: 'Usuario Demo' },
-  { id: 2, userId: 'maria.gonzalez', name: 'María González' },
-  { id: 3, userId: 'pedro.rojas', name: 'Pedro Rojas' },
+  { id: 1, userId: 'benjamin.salazar', name: 'Benjamín Salazar' },
+  { id: 2, userId: 'carla.lorca', name: 'Carla Lorca' },
+  { id: 3, userId: 'elena.rodriguez', name: 'Elena Rodríguez' },
 ];
 
 @Injectable({ providedIn: 'root' })

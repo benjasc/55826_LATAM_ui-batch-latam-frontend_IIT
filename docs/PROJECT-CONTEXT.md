@@ -162,7 +162,7 @@ token.json                            # Token local (NO versionado, en .gitignor
 ### 5.2 Pizarra de Trabajo (`/workboard`, ruta por defecto)
 `features/workboard/`
 
-- **Botones**: "Actualizar" recarga la lista y "Nuevo Procesamiento" navega a `/new-process`.
+- **Botones**: "Nuevo Procesamiento" navega a `/new-process`. **No hay botón "Actualizar"**: la lista se recarga sola (ver "Recarga").
 - **Tabla** dentro del panel "Lista de Archivos Procesados", con las columnas No., Nombre del Archivo, Cantidad de Registros, Fecha del Procesamiento (`createdAt`, `yyyy-MM-dd HH:mm:ss`), Estado, Salida y Ver Obs.
 - **Datos**: `GET /api/listall` con los headers `organization` y `orchestration`. El backend devuelve solo los procesos del usuario del token.
 - **Orden**: los más recientes primero. El No. más alto es el más reciente.
@@ -170,17 +170,25 @@ token.json                            # Token local (NO versionado, en .gitignor
 - **Botones por fila** (reglas en `batch-process.model.ts`). **Mandan los flags del backend**:
   - **Salida** se habilita si `hasSuccess === true` (`canDownloadOutput`). El archivo es `successFilename`.
   - **Ver Obs.** se habilita si `hasErrors === true` (`canDownloadObservations`). El archivo es `errorFilename`.
+  - **Temporal (2026-12-09)**: mientras la descarga sea simulada, **ambos botones también se habilitan con el proceso FINALIZADO** (`statusCode` 004), aunque el backend no informe archivos. Quitar esa condición cuando existan los endpoints de descarga.
   - La descarga en sí **sigue simulada**, porque aún no hay endpoint, pero ya usa el nombre real del archivo.
 - **Paginación**: 15, 30 o 50 por página.
-- **Estados especiales**: barra de carga mientras se consulta, mensaje de error con "Reintentar" y la fila "No hay procesos registrados." cuando no hay datos.
-- **Recarga**: la lista se recarga sola al cambiar de organización u orquestación.
+- **Estados especiales**: barra de carga solo en la carga inicial (o mientras no hay datos), mensaje de error con "Reintentar" y la fila "No hay procesos registrados." cuando no hay datos.
+- **Recarga**:
+  - al cambiar de organización u orquestación;
+  - **automática cada 15 s** (`WORKBOARD_REFRESH_MS` en `workboard-page.ts`), siempre, aunque no haya procesos en curso. Así también aparecen los procesos creados desde otra sesión;
+  - la recarga automática no muestra la barra de carga, así que la tabla no parpadea;
+  - se pausa con la pestaña oculta (`visibilityState`) y recarga de inmediato al volver;
+  - no se lanza una recarga si la anterior sigue en curso.
 
 ### 5.3 Nuevo Procesamiento (`/new-process`)
 `features/new-process/`
 
-- **Selección de archivo**: botón "Seleccionar archivo" sobre un `<input type=file accept=".csv">` oculto, con el nombre y el tamaño visibles. El basurero quita el archivo.
+- **Selección de archivo**: botón "Seleccionar archivo" sobre un `<input type=file accept=".csv,.txt">` oculto, con el nombre y el tamaño visibles. El basurero quita el archivo.
 - **Validaciones** (`csv-file.validator.ts`):
-  - la extensión debe ser `.csv` (se valida la extensión, no el MIME, porque Excel en Windows reporta otro tipo);
+  - la extensión debe ser `.csv` o `.txt` (se valida la extensión, no el MIME, porque Excel en Windows reporta otro tipo);
+  - **`.txt`** (desde 2026-12-09): se trata igual que un CSV (mismo contenido, se cuentan sus filas). Al subirlo a MFT se **renombra a `.csv`** con `toCsvFile()`, sin tocar el contenido, y se registra en el backend con ese nombre (`fileName` = `clientes.csv`). La UI solo le ahorra al usuario cambiar la extensión;
+  - `.xlsx` **no** se acepta por ahora (requiere convertir el Excel en el navegador: separador, hoja, encabezado y librería por definir);
   - el nombre debe tener más de 3 letras sin contar la extensión;
   - el archivo no puede estar vacío (0 bytes);
   - el máximo es 400 MB.
@@ -195,8 +203,11 @@ token.json                            # Token local (NO versionado, en .gitignor
 - **Al finalizar**:
   `ProcessSubmissionService` ejecuta 3 etapas en orden; cada una empieza solo si la anterior terminó bien:
   1. **Key**: `GET /api/mft/session` devuelve la API key de Files.com en texto plano. En pantalla: "Preparando la subida a MFT…".
-  2. **Subida a MFT** (`MftService.uploadFile`): "Subiendo archivo a MFT… NN %", con barra de avance real (ver §8.0.1).
-  3. **Registro**: `POST /api/batch-processes` con `{ filename, recordsQuantity }` y los headers `organization`/`orchestration`. En pantalla: "Registrando proceso…".
+  2. **Subida a MFT** (`MftService.uploadFile`): "Subiendo archivo a MFT… NN %", con barra de avance real (ver §8.0.1). Al terminar entrega el **nombre único** del archivo en el bucket (`uniqueFileName`).
+  3. **Registro**: `POST /api/batch-processes` con `{ fileName, uniqueFileName, recordsQuantity }` y los headers `organization`/`orchestration`. En pantalla: "Registrando proceso…".
+     - `fileName`: nombre original que eligió el usuario.
+     - `uniqueFileName`: `display_name` de la respuesta final de Files.com (paso `end`), **sin `.rle`**. Si no viene `display_name`, se usa el último segmento de `path`. Con este nombre el backend asocia los eventos de Pub/Sub al proceso y actualiza su estado.
+     - Si MFT no informa el nombre único, el proceso **no se registra** y se muestra el error de la etapa de registro.
   - **Si sale bien**: aviso verde, navegación a `/workboard`, y el proceso aparece con el estado que informa el API (PENDIENTE).
   - **Si falla**: el aviso rojo indica la etapa y el usuario se queda en la pantalla con su archivo. Si falló el registro, se le avisa que **el archivo ya quedó en MFT**.
   - **Archivo con el mismo nombre**: si ya existe en la carpeta, **se sobrescribe**, que es el comportamiento por defecto de Files.com (decisión del equipo).
@@ -221,6 +232,12 @@ Los estados vienen de la tabla `batch_status`. El enum es `ProcessStatus` en `ba
 
 - **Texto**: es el que envía el API en el campo `status`, sin traducir.
 - **Color**: se elige según `statusCode` (`STATUS_TONE` / `statusTone()`). La etiqueta es `shared/components/status-badge`.
+- **Indicador** (opción "punto en vivo", elegida por el usuario): además del color, la etiqueta lleva un punto a la izquierda del texto:
+  - **en curso** (VALIDACIÓN y EJECUCIÓN): punto sólido que emite una onda animada (`badge--active`);
+  - PENDIENTE y códigos no contemplados: punto hueco, **sin animación**, porque son procesos en cola y algunos quedan pendientes por días;
+  - FINALIZADO y CANCELADO: punto sólido sin animación.
+  - Con `prefers-reduced-motion` la onda se desactiva.
+  - La tabla de la Pizarra usa `trackBy` (id), así que la recarga automática no reinicia la animación.
 
 | `statusCode` | `status` (texto que se muestra) | Color |
 |---|---|---|
@@ -241,8 +258,10 @@ batch_organization (id, organization_name)
 batch_orchestration (id, orchestration_name)
 batch_user_detail (id, batch_user_id FK, batch_organization_id FK, batch_orchestration_id FK)   -- UNIQUE (user, org, orch)
 batch_status (id, status_code, status_name)        -- 001..005
-batch_process (id, created_at, file_name, file_process, process_date, records_quantity, uuid,
+batch_process (id, created_at, file_name, file_process, process_date, records_quantity, uuid*,
                batch_status_id FK, batch_user_detail_id FK)
+               -- * desde 2026-12-08 el API ya no usa uuid: expone uniqueFileName (nombre del archivo en el bucket).
+               --   Nombre de la columna por confirmar con backend.
 batch_process_detail (id, instance_id, process_type, message, type, created_at, batch_process_id FK)
 batch_output (id, output_name)
 batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (output_id, process_id)
@@ -268,11 +287,11 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
 | Servicio | Método | Qué simula | Reemplazar por |
 |---|---|---|---|
 | ~~`OrganizationService`~~ | ~~`getOrganizations()`~~ | ✅ **Ya usa el API real**: `GET /ui-batch-latam-backend/api/organizations` | — |
-| `UserService` | `currentUser` (signal) | "Usuario Demo" (id 1), admin si `environment.mockAdmin` | Usuario y roles desde el backend o el token |
+| `UserService` | `currentUser` (signal) | "Benjamín Salazar" (id 1); los otros usuarios de prueba son Carla Lorca y Elena Rodríguez. Es admin si `environment.mockAdmin` | Usuario y roles desde el backend o el token |
 | `UserService` | `getOrganizationUsers(organization)` | 3 usuarios | GET de usuarios de la organización (solo para admin) |
 | ~~`BatchProcessService`~~ | ~~`getProcesses(organization, orchestration)`~~ | ✅ **Ya usa el API real**: `GET /api/listall` | — |
 | `BatchProcessService` | `searchProcesses(criteria)` | Genera procesos de prueba y filtra por usuario y rango de fechas | Endpoint de búsqueda (pendiente) |
-| ~~`BatchProcessService`~~ | ~~`createProcess(organization, orchestration, fileName, recordsQuantity)`~~ | ✅ **Ya usa el API real**: `POST /api/batch-processes`. Falta la subida a MFT (otro paso). | — |
+| ~~`BatchProcessService`~~ | ~~`createProcess(organization, orchestration, fileName, uniqueFileName, recordsQuantity)`~~ | ✅ **Ya usa el API real**: `POST /api/batch-processes`, después de la subida a MFT. | — |
 | `BatchProcessService` | `downloadOutput` / `downloadObservations` | Blob CSV/TXT de ejemplo | Descarga real (backend/MFT) |
 
 - **Persistencia de los mocks**: guardan los datos en memoria (`mockStore`) y se pierden al recargar la página.
@@ -316,6 +335,7 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   - **Dos tipos de URL de subida según la carpeta** (verificado el 2026-11-26):
     - carpetas con almacenamiento nativo, como `produbanco-iv`: la `upload_uri` es de **S3** (`s3.amazonaws.com/...`);
     - carpetas conectadas a una integración, como `produbanco`: la `upload_uri` es del **propio Files.com** (`files.uat.../integrations/b-N/uploads?...`) y trae `headers: { Host: app-us-east-1.files.com }`. Ese header **no es necesario**: el PUT responde 200 con y sin él.
+      - Estas carpetas tienen el behavior **`remote_server_mount`**: el archivo se escribe en un servidor remoto y **no queda visible en la web de Files.com**, aunque la subida responda bien. Para verlo, consultar `GET /behaviors/folders/{path}?ancestor_behaviors=true`. En UAT, `interconnect/produbanco/inbound` monta `ext/bto/BTOPRBNIV/incoming`.
   - `mftUploadProxies`: lista de `{ host, path }`. `MftService.storageUrl()` reescribe la `upload_uri` según su host, conservando la ruta y la query, porque la firma depende de ellas:
     - `files.uat.latam.equifax.com` → `/mft-api`;
     - `s3.amazonaws.com` → `/mft-storage`.
@@ -324,18 +344,19 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   - **Ambientes**: el reenvío lo hará el nginx del contenedor de la UI con `nginx/mft-proxy.conf.template` (variables `MFT_FILES_HOST` y `DNS_RESOLVER`). **Pendiente**: integrarlo cuando se arme el Dockerfile y validarlo con DevOps. Los archivos de hasta 400 MB pasan por el pod de la UI.
   - `apiBaseUrlInterceptor` solo antepone el dominio del backend a `/ui-batch-latam-backend/...`, así que `/mft-api` y `/mft-storage` no se tocan.
 - **Carpeta destino**: `MftService.inboundFolder(orquestación)`. Si `mftFolderOverride` tiene valor, se usa esa carpeta; si no, `interconnect/{orquestación}/inbound`.
-  - En development hoy es `interconnect/produbanco/inbound` (carpeta de integración; usa `/mft-api` y no S3).
+  - En development hoy es `interconnect/produbanco-iv/inbound`, la carpeta destino correcta. Tiene almacenamiento nativo, así que la subida va a S3 por `/mft-storage` y el archivo se ve en la web. El behavior `file_expiration` del sitio borra los archivos a los 2 días.
   - **Pendiente**: dejar `mftFolderOverride` vacío cuando existan las carpetas por orquestación.
 - **Pasos**:
   1. `POST {files}/api/rest/v1/file_actions/begin_upload/{path}`, con el header `X-FilesAPI-Key` y body `{ size, mkdir_parents: true }`. Devuelve `[{ ref, part_number, partsize, upload_uri, http_method, headers }]`.
   2. `PUT upload_uri` con los bytes de la parte (`file.slice`), los `headers` que indicó el paso 1 y **sin** la API key. Se guarda el `ETag`.
      - Si quedan bytes, se pide la siguiente parte con `begin_upload` + `{ part, parts: 1, ref }`.
-  3. `POST {files}/api/rest/v1/files/{path}` con `{ action: 'end', ref, etags: [{ etag, part }], size }`, que devuelve el `FileEntity` (`path`).
+  3. `POST {files}/api/rest/v1/files/{path}` con `{ action: 'end', ref, etags: [{ etag, part }], size }`, que devuelve el `FileEntity` (`path`, `display_name`).
+     - `display_name` puede diferir del nombre subido (en UAT llega como `BATHICLAT62161UAT_ecicprodubanco-produbanco-iv20261208171659000.csv`). `toUniqueFileName()` lo convierte en el `uniqueFileName` que se envía al backend: le quita `.rle` y, si no viene, usa el último segmento de `path`.
 - **Codificación de la ruta**: `{path}` va sin "/" inicial y con `encodeURIComponent`, igual que el SDK oficial.
 - **Avance**: se usa el backend **XHR** de `HttpClient` (se quitó `withFetch()`), porque `fetch` no informa el avance de subida.
 - **Red corporativa (inspección SSL)**: en el PC de la empresa, el proxy de `ng serve` (Node) falló hacia `s3.amazonaws.com` con `self-signed certificate in certificate chain`. Node no usa los certificados de Windows.
   - **Solución en local**: `$env:NODE_OPTIONS="--use-system-ca"` (Node 22+) o `NODE_EXTRA_CA_CERTS` con el certificado raíz corporativo.
-  - **Carpetas de integración** (como `produbanco`): no usan S3, así que no tienen este problema.
+  - **Carpetas de integración** (como `produbanco`): no usan S3, así que no tienen este problema. La carpeta actual, `produbanco-iv`, **sí usa S3**. Por eso `npm start` ya ejecuta `ng serve` con `node --use-system-ca` (ver `package.json`). Si se levanta con `ng serve` directo, hay que definir antes `$env:NODE_OPTIONS="--use-system-ca"`.
   - **Ambientes**: confirmar con DevOps si los contenedores salen a internet con inspección SSL.
 - **Seguridad**: la API key llega al navegador. Se pedirá al equipo de backend que tenga **permisos mínimos** (solo escribir en las carpetas `inbound`).
 - **Archivo de prueba en UAT**: el 2026-11-26 se subió `prueba_ui_batch_20261126.csv` (2 filas ficticias) a `/interconnect/produbanco-iv/inbound` para validar el flujo.
@@ -368,9 +389,9 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 | Uso | Método + ruta | Estado |
 |---|---|---|
 | Organizaciones del usuario con sus orquestaciones | `GET /ui-batch-latam-backend/api/organizations` → `[{ name, orchestrations: [{ name }] }]` | ✅ Integrado (`OrganizationService`) |
-| Procesos del usuario del token | `GET /ui-batch-latam-backend/api/listall` (headers `organization`, `orchestration`) → `[{ id, fileName, recordsQuantity, createdAt, statusCode, status, hasSuccess, successFilename, hasErrors, errorFilename, ... }]` | ✅ Integrado (`BatchProcessService.getProcesses`) |
+| Procesos del usuario del token | `GET /ui-batch-latam-backend/api/listall` (headers `organization`, `orchestration`) → `[{ id, fileName, uniqueFileName, recordsQuantity, createdAt, statusCode, status, hasSuccess, successFilename, hasErrors, errorFilename, ... }]` | ✅ Integrado (`BatchProcessService.getProcesses`) |
 | API key de Files.com | `GET /ui-batch-latam-backend/api/mft/session` → texto plano con la key | ✅ Integrado (`MftService.getFilesApiKey`) |
-| Crear proceso | `POST /ui-batch-latam-backend/api/batch-processes` (headers `organization`, `orchestration`), body `{ filename, recordsQuantity }` → `{ id, fileName, recordsQuantity, statusCode, status, organization, orchestration }` | ✅ Integrado (`BatchProcessService.createProcess`) |
+| Crear proceso | `POST /ui-batch-latam-backend/api/batch-processes` (headers `organization`, `orchestration`), body `{ fileName, uniqueFileName, recordsQuantity }` (`recordsQuantity` entero >= 0) → `{ id, fileName, recordsQuantity, statusCode, status, organization, orchestration }` | ✅ Integrado (`BatchProcessService.createProcess`) |
 
 **Headers de contexto**: los endpoints de procesos requieren `organization` y `orchestration`. Cada método de `BatchProcessService` los envía de forma explícita con `contextHeaders()`.
 
@@ -419,11 +440,13 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 npm install                     # también crea token.json vacío si no existe
 # Pega tu token en token.json (entre comillas) y levanta el backend en :8080,
 # o usa el backend simulado: npm run mock:api (cualquier token sirve, ej. "local")
-npm start                       # http://localhost:4200 (ng serve + proxy a :8080; sube a Files.com de UAT)
+npm start                       # http://localhost:4200 (ng serve con --use-system-ca + proxy a :8080; sube a Files.com de UAT)
 npm run start:mock              # igual, pero Files.com también simulado por el mock (usar con npm run mock:api)
 ng test --watch=false           # pruebas (Karma + Chrome)
 ng build                        # build de producción → dist/ui-batch-latam-frontend
 ```
+
+> ⚠️ **Usar `npm start`, no `ng serve` directo.** `npm start` ejecuta `node --use-system-ca node_modules/@angular/cli/bin/ng.js serve`, para que el proxy local confíe en el certificado de la red corporativa al reenviar a S3 (§8.0.1). Si se usa `ng serve` directo, la subida falla con `[vite] http proxy error: /objects.brickftp.com/... self-signed certificate in certificate chain`, salvo que se defina antes `$env:NODE_OPTIONS="--use-system-ca"`.
 
 **Prueba manual rápida:**
 
@@ -448,3 +471,33 @@ ng build                        # build de producción → dist/ui-batch-latam-f
 8. Paleta Equifax: rojo `#981e32`, gris `#4d545a`, naranja `#ffa900`, gris de botón `#9d9d9d`. Fuente Open Sans.
 9. Material + grid de Bootstrap. **No** usar la librería propietaria `efx-*` de 10490.
 10. Los estados llevan etiquetas de color. La UI anterior los mostraba como texto plano.
+11. **Carpeta MFT de pruebas en UAT: `interconnect/produbanco-iv/inbound`** (`mftFolderOverride` en `environment.development.ts`), confirmada por el usuario el 2026-11-26. **No** usar `interconnect/produbanco/inbound`: tiene un `remote_server_mount`, así que el archivo no queda en Files.com ni se ve en la web.
+
+---
+
+## 11. Registro de cambios
+
+### 2026-12-08: el proceso se identifica por el nombre único del archivo (ya no por UUID)
+- **Contexto**: el backend cambió el contrato de creación. Para asociar los eventos de Pub/Sub al proceso y actualizar su estado, ahora usa el nombre único con que el archivo queda en el bucket.
+- **Cambio en `POST /api/batch-processes`**: body `{ fileName, uniqueFileName, recordsQuantity }`. Antes era `{ filename, recordsQuantity }`; ojo con la `N` mayúscula de `fileName`.
+  - `uniqueFileName` sale del `display_name` de la respuesta `end` de Files.com, sin `.rle` (`toUniqueFileName()` en `mft.service.ts`). `MftService.uploadFile` lo entrega en su última emisión y `ProcessSubmissionService` lo pasa a `BatchProcessService.createProcess(org, orq, fileName, uniqueFileName, recordsQuantity)`.
+  - Si no llega el nombre único, el proceso no se registra.
+- **Cambio en el listado (`GET /api/listall`)**: `BatchProcessDto` reemplaza `uuid` por `uniqueFileName`. Las pantallas no lo muestran.
+- **Mock** (`mock-api`): valida el body nuevo (`recordsQuantity >= 0`) y los datos de ejemplo traen `uniqueFileName` en lugar de `uuid`.
+- **Pendiente**:
+  - confirmar con backend que `listall` devuelve `uniqueFileName`. Es un supuesto: no se pudo verificar porque el backend local no estaba levantado;
+  - probar la subida completa en UAT con el contrato nuevo.
+
+### 2026-11-26: la subida a MFT no aparecía en Files.com
+- **Síntoma**: la subida y la creación del proceso terminaban bien, pero el archivo no aparecía en la web de Files.com, en `/interconnect/produbanco/inbound`.
+- **Causa 1**: esa carpeta tiene el behavior `remote_server_mount` (`lt_ext_bto_produbanco_iv` → `ext/bto/BTOPRBNIV/incoming`). Files.com reenvía el archivo a un servidor remoto, así que la carpeta se ve vacía.
+  - Se verificó con la API, en solo lectura: `GET /folders/...` y `GET /behaviors/folders/...?ancestor_behaviors=true`.
+  - No se pudo confirmar si el archivo llegó al servidor remoto: `/history` exige ser administrador del sitio.
+- **Cambio 1**: `mftFolderOverride` = `interconnect/produbanco-iv/inbound`. Es una carpeta nativa, así que el archivo sí se ve en la web.
+- **Causa 2**: en esa carpeta la `upload_uri` es de S3. El proxy de `ng serve` (Node) falló con `self-signed certificate in certificate chain` por la inspección SSL de la red corporativa.
+- **Cambio 2**: el script `start` de `package.json` ahora es `node --use-system-ca node_modules/@angular/cli/bin/ng.js serve`.
+  - Se verificó en este PC (Node 22.18): sin la opción, la conexión a S3 falla; con ella, responde.
+  - La subida completa se probó con éxito desde la UI.
+- **Pendiente**:
+  - confirmar con el administrador de Files.com si el mount de `produbanco` → `BTOPRBNIV` es correcto;
+  - confirmar con DevOps si el nginx de los ambientes también pasa por la inspección SSL.

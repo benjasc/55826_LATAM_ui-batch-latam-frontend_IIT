@@ -34,7 +34,7 @@ describe('BatchProcessService', () => {
         createdAt: '2026-11-19T21:19:56.721Z',
         processDate: null,
         processEndDate: null,
-        uuid: null,
+        uniqueFileName: 'BATHICLAT62161UAT_new_file20261119181956000.csv',
         statusCode: '001',
         status: 'PENDIENTE',
         organization: 'ECICBANCOBOLIVARIANO',
@@ -62,15 +62,19 @@ describe('BatchProcessService', () => {
     ]);
   });
 
-  it('crea el proceso con POST /batch-processes { filename, recordsQuantity } y headers de contexto', () => {
+  it('crea el proceso con POST /batch-processes { fileName, uniqueFileName, recordsQuantity } y headers de contexto', () => {
     let created: BatchProcess | undefined;
     service
-      .createProcess('ECICBANCOBOLIVARIANO', 'modelobolivariano', 'new_file.csv', 3333)
+      .createProcess('ECICBANCOBOLIVARIANO', 'modelobolivariano', 'new_file.csv', 'BATHICLAT1_new_file.csv', 3333)
       .subscribe((p) => (created = p));
 
     const req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ filename: 'new_file.csv', recordsQuantity: 3333 });
+    expect(req.request.body).toEqual({
+      fileName: 'new_file.csv',
+      uniqueFileName: 'BATHICLAT1_new_file.csv',
+      recordsQuantity: 3333,
+    });
     expect(req.request.headers.get('organization')).toBe('ECICBANCOBOLIVARIANO');
     expect(req.request.headers.get('orchestration')).toBe('modelobolivariano');
     req.flush({

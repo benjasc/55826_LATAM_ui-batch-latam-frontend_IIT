@@ -59,8 +59,8 @@ describe('NewProcessPage', () => {
 
   it('muestra el error y no selecciona un archivo inválido', async () => {
     const { el, selectFile, finishButton } = render();
-    await selectFile(new File(['a;b'], 'datos.txt'));
-    expect(el.textContent).toContain('El archivo debe estar en formato csv.');
+    await selectFile(new File(['a;b'], 'datos.xlsx'));
+    expect(el.textContent).toContain('El archivo debe estar en formato csv o txt.');
     expect(el.textContent).toContain('Ningún archivo seleccionado');
     expect(finishButton().disabled).toBeTrue();
   });
