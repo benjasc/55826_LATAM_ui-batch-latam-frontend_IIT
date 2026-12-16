@@ -9,6 +9,10 @@ export const API = {
   listAll: `${API_PREFIX}/listall`,
   /** POST: crea un proceso batch { fileName, uniqueFileName, recordsQuantity } (headers organization/orchestration). */
   batchProcesses: `${API_PREFIX}/batch-processes`,
+  /** POST: busca procesos { startDate, endDate, allUsers?, userId?, timeZone } (headers organization/orchestration). */
+  searchProcesses: `${API_PREFIX}/batch-processes/search`,
+  /** GET: usuarios con procesos en la organización/orquestación, para el selector del admin (solo admin). */
+  batchUsers: `${API_PREFIX}/batch-processes/users`,
   /** GET: API key de Files.com (respuesta en texto plano) para subir el archivo a MFT. */
   mftSession: `${API_PREFIX}/mft/session`,
 } as const;

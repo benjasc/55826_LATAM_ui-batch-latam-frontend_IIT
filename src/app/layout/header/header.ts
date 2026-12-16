@@ -31,7 +31,7 @@ export class Header {
   protected readonly context = inject(ContextService);
 
   protected readonly navItems: NavItem[] = [
-    { label: 'Pizarra de Trabajo', path: '/workboard', icon: 'work' },
+    { label: 'Procesos Actuales', path: '/workboard', icon: 'work' },
     { label: 'Buscar Procesos', path: '/search', icon: 'find_in_page' },
   ];
 

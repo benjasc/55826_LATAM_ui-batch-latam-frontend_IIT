@@ -1,4 +1,4 @@
-import { DOCUMENT, DatePipe, DecimalPipe } from '@angular/common';
+import { DOCUMENT, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatExpansionModule } from '@angular/material/expansion';
+import { MatIconModule } from '@angular/material/icon';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -25,8 +25,11 @@ import {
 } from '@core/models/batch-process.model';
 import { BatchProcessService } from '@core/services/batch-process.service';
 import { ContextService } from '@core/services/context.service';
+import { PageHeading } from '@shared/components/page-heading/page-heading';
+import { ProcessTimespan } from '@shared/components/process-timespan/process-timespan';
 import { StatusBadge } from '@shared/components/status-badge/status-badge';
 import { saveFile, withSuffix } from '@shared/utils/save-file';
+import { summarizeProcesses } from './process-summary';
 
 /** Cada cuánto se recarga sola la lista de procesos. */
 export const WORKBOARD_REFRESH_MS = 15_000;
@@ -41,14 +44,15 @@ interface WorkboardRow extends BatchProcess {
 @Component({
   selector: 'app-workboard-page',
   imports: [
-    DatePipe,
     DecimalPipe,
     RouterLink,
     MatButtonModule,
-    MatExpansionModule,
+    MatIconModule,
     MatPaginatorModule,
     MatProgressBarModule,
     MatTableModule,
+    PageHeading,
+    ProcessTimespan,
     StatusBadge,
   ],
   templateUrl: './workboard-page.html',
@@ -63,7 +67,7 @@ export class WorkboardPage {
     'number',
     'fileName',
     'recordsQuantity',
-    'createdAt',
+    'timespan',
     'status',
     'output',
     'observations',
@@ -103,6 +107,17 @@ export class WorkboardPage {
         outputEnabled: canDownloadOutput(process),
         observationsEnabled: canDownloadObservations(process),
       }));
+  });
+
+  /** Contadores del resumen, con el color de borde de cada estado. */
+  protected readonly summaryItems = computed(() => {
+    const summary = summarizeProcesses(this.processes.hasValue() ? this.processes.value() : []);
+    return [
+      { label: 'Total', value: summary.total, color: 'var(--border-color)' },
+      { label: 'En curso', value: summary.inProgress, color: 'var(--brand-orange)' },
+      { label: 'Finalizados', value: summary.finished, color: 'var(--success)' },
+      { label: 'Cancelados', value: summary.cancelled, color: 'var(--brand-red)' },
+    ];
   });
 
   protected readonly dataSource = new MatTableDataSource<WorkboardRow>([]);

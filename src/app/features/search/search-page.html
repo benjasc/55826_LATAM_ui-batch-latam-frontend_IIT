@@ -1,88 +1,112 @@
-<h1 class="page-title">Buscar Procesos</h1>
+<app-page-heading title="Buscar Procesos" />
 
-<mat-expansion-panel expanded class="filters-panel">
-  <mat-expansion-panel-header class="panel-header">
-    <mat-panel-title>Consulta de Archivos Procesados</mat-panel-title>
-  </mat-expansion-panel-header>
+<section class="surface-card">
+  <h2 class="surface-card__header">Consulta de Archivos Procesados</h2>
 
   <form [formGroup]="form" (ngSubmit)="search()">
-    <p class="hint">Sólo se permite realizar búsquedas dentro de un rango de {{ maxRangeDays }} días.*</p>
+    <div class="surface-card__body">
+      <p class="hint">Sólo se permite realizar búsquedas dentro de un rango de {{ maxRangeDays }} días.*</p>
 
-    <div class="row g-3">
-      <div class="col-12 col-md-4">
-        <mat-form-field>
-          <mat-label>Inicio</mat-label>
-          <input
-            matInput
-            formControlName="startDate"
-            placeholder="dd/mm/aaaa"
-            [matDatepicker]="startPicker"
-            [max]="form.controls.endDate.value ?? today"
-          />
-          <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
-          <mat-datepicker #startPicker />
-          @if (form.controls.startDate.hasError('required')) {
-            <mat-error>Debe ingresar la fecha de inicio.</mat-error>
-          } @else if (form.controls.startDate.hasError('matDatepickerParse')) {
-            <mat-error>Fecha inválida (dd/mm/aaaa).</mat-error>
-          } @else if (form.controls.startDate.hasError('matDatepickerMax')) {
-            <mat-error>Inicio no puede ser mayor a Término ni una fecha futura.</mat-error>
-          }
-        </mat-form-field>
-      </div>
-
-      <div class="col-12 col-md-4">
-        <mat-form-field>
-          <mat-label>Término</mat-label>
-          <input
-            matInput
-            formControlName="endDate"
-            placeholder="dd/mm/aaaa"
-            [matDatepicker]="endPicker"
-            [min]="form.controls.startDate.value"
-            [max]="today"
-          />
-          <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
-          <mat-datepicker #endPicker />
-          @if (form.controls.endDate.hasError('required')) {
-            <mat-error>Debe ingresar la fecha de término.</mat-error>
-          } @else if (form.controls.endDate.hasError('matDatepickerParse')) {
-            <mat-error>Fecha inválida (dd/mm/aaaa).</mat-error>
-          } @else if (form.controls.endDate.hasError('matDatepickerMin')) {
-            <mat-error>Término no puede ser menor a Inicio.</mat-error>
-          } @else if (form.controls.endDate.hasError('matDatepickerMax')) {
-            <mat-error>No puede ingresar una fecha futura.</mat-error>
-          }
-        </mat-form-field>
-      </div>
-
-      @if (isAdmin()) {
+      <div class="row g-3 justify-content-center">
         <div class="col-12 col-md-4">
           <mat-form-field>
-            <mat-label>Usuario</mat-label>
-            <mat-select formControlName="userId">
-              @for (user of users.value(); track user.id) {
-                <mat-option [value]="user.id">{{ user.name }} ({{ user.userId }})</mat-option>
-              }
-            </mat-select>
+            <mat-label>Inicio</mat-label>
+            <input
+              matInput
+              formControlName="startDate"
+              placeholder="dd/mm/aaaa"
+              [matDatepicker]="startPicker"
+              [max]="form.controls.endDate.value ?? today"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
+            <mat-datepicker #startPicker />
+            @if (form.controls.startDate.hasError('required')) {
+              <mat-error>Debe ingresar la fecha de inicio.</mat-error>
+            } @else if (form.controls.startDate.hasError('matDatepickerParse')) {
+              <mat-error>Fecha inválida (dd/mm/aaaa).</mat-error>
+            } @else if (form.controls.startDate.hasError('matDatepickerMax')) {
+              <mat-error>Inicio no puede ser mayor a Término ni una fecha futura.</mat-error>
+            }
           </mat-form-field>
         </div>
+
+        <div class="col-12 col-md-4">
+          <mat-form-field>
+            <mat-label>Término</mat-label>
+            <input
+              matInput
+              formControlName="endDate"
+              placeholder="dd/mm/aaaa"
+              [matDatepicker]="endPicker"
+              [min]="form.controls.startDate.value"
+              [max]="today"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
+            <mat-datepicker #endPicker />
+            @if (form.controls.endDate.hasError('required')) {
+              <mat-error>Debe ingresar la fecha de término.</mat-error>
+            } @else if (form.controls.endDate.hasError('matDatepickerParse')) {
+              <mat-error>Fecha inválida (dd/mm/aaaa).</mat-error>
+            } @else if (form.controls.endDate.hasError('matDatepickerMin')) {
+              <mat-error>Término no puede ser menor a Inicio.</mat-error>
+            } @else if (form.controls.endDate.hasError('matDatepickerMax')) {
+              <mat-error>No puede ingresar una fecha futura.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        @if (isAdmin()) {
+          <div class="col-12 col-md-4">
+            <mat-form-field>
+              <mat-label>Ver</mat-label>
+              <mat-select formControlName="scope">
+                @for (option of scopeOptions; track option.value) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        }
+
+        @if (showUserSelect()) {
+          <div class="col-12 col-md-4">
+            <mat-form-field>
+              <mat-label>Usuario</mat-label>
+              <mat-select formControlName="userId">
+                @for (user of users.value(); track user.userId) {
+                  <mat-option [value]="user.userId">{{ user.name }} ({{ user.userId }})</mat-option>
+                } @empty {
+                  <mat-option disabled>
+                    {{ users.isLoading() ? 'Cargando usuarios…' : 'No hay usuarios con procesos en esta orquestación' }}
+                  </mat-option>
+                }
+              </mat-select>
+              @if (users.error()) {
+                <mat-hint class="hint-error">No fue posible cargar los usuarios.</mat-hint>
+              }
+            </mat-form-field>
+          </div>
+        }
+      </div>
+
+      @if (showUserSelect() && form.hasError('userRequired') && form.controls.userId.touched) {
+        <p class="form-error" role="alert">Seleccione un usuario.</p>
+      }
+
+      @if (form.hasError('rangeTooLong')) {
+        <p class="form-error" role="alert">El rango de fechas no puede superar los {{ maxRangeDays }} días.</p>
       }
     </div>
 
-    @if (form.hasError('rangeTooLong')) {
-      <p class="form-error" role="alert">El rango de fechas no puede superar los {{ maxRangeDays }} días.</p>
-    }
-
-    <div class="actions">
+    <div class="surface-card__actions">
+      <button mat-stroked-button type="button" class="btn-secondary" (click)="clear()">Limpiar</button>
       <button mat-flat-button type="submit" [disabled]="form.invalid || results.isLoading()">Buscar</button>
-      <button mat-flat-button type="button" class="btn-neutral" (click)="clear()">Limpiar</button>
     </div>
   </form>
-</mat-expansion-panel>
+</section>
 
-<section class="results">
-  <h2 class="page-title">Lista de Archivos Procesados</h2>
+<section class="surface-card">
+  <h2 class="surface-card__header">Lista de Archivos Procesados</h2>
 
   @if (results.isLoading()) {
     <mat-progress-bar mode="indeterminate" />
@@ -92,39 +116,46 @@
     <p class="state state--error">Ha ocurrido un problema al realizar la búsqueda. Intente nuevamente.</p>
   } @else {
     <div class="table-wrapper">
-      <table mat-table [dataSource]="dataSource">
+      <table mat-table class="data-table" [dataSource]="dataSource">
         <ng-container matColumnDef="number">
           <th mat-header-cell *matHeaderCellDef>No.</th>
           <td mat-cell *matCellDef="let row">{{ row.number }}</td>
         </ng-container>
 
         <ng-container matColumnDef="fileName">
-          <th mat-header-cell *matHeaderCellDef>Nombre del Archivo</th>
-          <td mat-cell *matCellDef="let row">{{ row.fileName }}</td>
+          <th mat-header-cell *matHeaderCellDef>Archivo</th>
+          <td mat-cell *matCellDef="let row" class="file-name" [title]="row.fileName">{{ row.fileName }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="createdAt">
-          <th mat-header-cell *matHeaderCellDef>Fecha del Procesamiento</th>
-          <td mat-cell *matCellDef="let row">{{ row.createdAt | date: 'dd-MM-yyyy' }}</td>
+        <ng-container matColumnDef="timespan">
+          <th mat-header-cell *matHeaderCellDef>Inicio / Término /<br />Duración</th>
+          <td mat-cell *matCellDef="let row">
+            <app-process-timespan [start]="row.createdAt" [end]="row.processEndDate" />
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Estado de Procesamiento</th>
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
           <td mat-cell *matCellDef="let row"><app-status-badge [status]="row.status" [label]="row.statusLabel" /></td>
         </ng-container>
 
+        <ng-container matColumnDef="user">
+          <th mat-header-cell *matHeaderCellDef>Usuario</th>
+          <td mat-cell *matCellDef="let row">{{ row.userName || row.userId || '--' }}</td>
+        </ng-container>
+
         <ng-container matColumnDef="recordsQuantity">
-          <th mat-header-cell *matHeaderCellDef>Cantidad de Registros</th>
+          <th mat-header-cell *matHeaderCellDef>Registros</th>
           <td mat-cell *matCellDef="let row">
             {{ row.recordsQuantity === null ? '--' : (row.recordsQuantity | number: '1.0-0') }}
           </td>
         </ng-container>
 
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
 
         <tr class="mat-row" *matNoDataRow>
-          <td class="state" [attr.colspan]="displayedColumns.length">
+          <td class="state" [attr.colspan]="displayedColumns().length">
             @if (!searched()) {
               Seleccione un rango de fechas y presione Buscar.
             } @else if (!results.isLoading()) {

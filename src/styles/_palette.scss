@@ -9,6 +9,12 @@ $neutral-button: #9d9d9d;
 $page-background: #f2f3f4;
 $border-color: #dcdfe2;
 $text-color: #333e48;
+$success: #2e6b1f;
+$surface-subtle: #fafbfb;
+$divider: #eceef0;
+$control-border: #c9cdd1;
+$row-hover: #fcf7f8;
+$brand-red-tint: #f6eef0;
 
 // Expuestos como variables CSS para usarlos en cualquier componente: var(--brand-red)
 :root {
@@ -21,4 +27,10 @@ $text-color: #333e48;
   --page-background: #{$page-background};
   --border-color: #{$border-color};
   --text-color: #{$text-color};
+  --success: #{$success};
+  --surface-subtle: #{$surface-subtle};
+  --divider: #{$divider};
+  --control-border: #{$control-border};
+  --row-hover: #{$row-hover};
+  --brand-red-tint: #{$brand-red-tint};
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 /**
@@ -8,7 +9,7 @@ import { RouterLink } from '@angular/router';
  */
 @Component({
   selector: 'app-error-page',
-  imports: [RouterLink, MatButtonModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule],
   templateUrl: './error-page.html',
   styleUrl: './error-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

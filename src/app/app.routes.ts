@@ -4,7 +4,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'workboard' },
   {
     path: 'workboard',
-    title: 'Pizarra de Trabajo',
+    title: 'Procesos Actuales',
     loadComponent: () => import('@features/workboard/workboard-page').then((m) => m.WorkboardPage),
   },
   {

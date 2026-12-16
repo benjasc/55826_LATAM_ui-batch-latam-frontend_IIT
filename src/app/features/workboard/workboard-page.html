@@ -1,13 +1,22 @@
-<header class="page-header">
-  <h1>Pizarra de Trabajo</h1>
-</header>
+<app-page-heading title="Procesos Actuales" />
 
-<a mat-flat-button class="new-process" routerLink="/new-process">Nuevo Procesamiento</a>
+<div class="new-process">
+  <a mat-flat-button routerLink="/new-process"><mat-icon>add</mat-icon>Nuevo Procesamiento</a>
+</div>
 
-<mat-expansion-panel expanded class="processes-panel">
-  <mat-expansion-panel-header class="panel-header">
-    <mat-panel-title>Lista de Archivos Procesados</mat-panel-title>
-  </mat-expansion-panel-header>
+@if (!processes.error()) {
+  <div class="summary" role="group" aria-label="Resumen de procesos">
+    @for (item of summaryItems(); track item.label) {
+      <div class="summary__item" [style.border-top-color]="item.color">
+        <b class="summary__value">{{ item.value }}</b>
+        <span class="summary__label">{{ item.label }}</span>
+      </div>
+    }
+  </div>
+}
+
+<section class="surface-card">
+  <h2 class="surface-card__header">Lista de Archivos Procesados</h2>
 
   @if (showLoading()) {
     <mat-progress-bar mode="indeterminate" />
@@ -16,42 +25,44 @@
   @if (processes.error()) {
     <div class="state state--error">
       <p>No fue posible cargar los procesos.</p>
-      <button mat-flat-button class="btn-neutral" (click)="refresh()">Reintentar</button>
+      <button mat-stroked-button class="btn-secondary" (click)="refresh()">Reintentar</button>
     </div>
   } @else {
     <div class="table-wrapper">
-      <table mat-table [dataSource]="dataSource" [trackBy]="trackById">
+      <table mat-table class="data-table" [dataSource]="dataSource" [trackBy]="trackById">
         <ng-container matColumnDef="number">
           <th mat-header-cell *matHeaderCellDef>No.</th>
           <td mat-cell *matCellDef="let row">{{ row.number }}</td>
         </ng-container>
 
         <ng-container matColumnDef="fileName">
-          <th mat-header-cell *matHeaderCellDef>Nombre del Archivo</th>
-          <td mat-cell *matCellDef="let row" class="file-name">{{ row.fileName }}</td>
+          <th mat-header-cell *matHeaderCellDef>Archivo</th>
+          <td mat-cell *matCellDef="let row" class="file-name" [title]="row.fileName">{{ row.fileName }}</td>
         </ng-container>
 
         <ng-container matColumnDef="recordsQuantity">
-          <th mat-header-cell *matHeaderCellDef>Cantidad de Registros</th>
+          <th mat-header-cell *matHeaderCellDef>Registros</th>
           <td mat-cell *matCellDef="let row">
             {{ row.recordsQuantity === null ? '--' : (row.recordsQuantity | number: '1.0-0') }}
           </td>
         </ng-container>
 
-        <ng-container matColumnDef="createdAt">
-          <th mat-header-cell *matHeaderCellDef>Fecha del Procesamiento</th>
-          <td mat-cell *matCellDef="let row">{{ row.createdAt | date: 'yyyy-MM-dd HH:mm:ss' }}</td>
+        <ng-container matColumnDef="timespan">
+          <th mat-header-cell *matHeaderCellDef>Inicio / Término /<br />Duración</th>
+          <td mat-cell *matCellDef="let row">
+            <app-process-timespan [start]="row.createdAt" [end]="row.processEndDate" />
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Estado de Procesamiento</th>
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
           <td mat-cell *matCellDef="let row"><app-status-badge [status]="row.status" [label]="row.statusLabel" /></td>
         </ng-container>
 
         <ng-container matColumnDef="output">
           <th mat-header-cell *matHeaderCellDef>Archivo procesado</th>
           <td mat-cell *matCellDef="let row">
-            <button mat-flat-button class="btn-action" [disabled]="!row.outputEnabled" (click)="downloadOutput(row)">
+            <button mat-stroked-button class="btn-row" [disabled]="!row.outputEnabled" (click)="downloadOutput(row)">
               Salida
             </button>
           </td>
@@ -61,8 +72,8 @@
           <th mat-header-cell *matHeaderCellDef>Observaciones</th>
           <td mat-cell *matCellDef="let row">
             <button
-              mat-flat-button
-              class="btn-action"
+              mat-stroked-button
+              class="btn-row"
               [disabled]="!row.observationsEnabled"
               (click)="downloadObservations(row)"
             >
@@ -86,4 +97,4 @@
 
     <mat-paginator [pageSizeOptions]="pageSizeOptions" [pageSize]="15" showFirstLastButtons />
   }
-</mat-expansion-panel>
+</section>

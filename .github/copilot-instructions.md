@@ -39,9 +39,13 @@ Este repo contiene **UI Batch LATAM** (Equifax), una SPA en Angular 20 que corre
 ## Estilos
 - **Colores**: usar las variables CSS de `src/styles/_palette.scss` (`var(--brand-red)`, `--brand-gray`, `--border-color`…). No escribir los hex sueltos.
 - **Tema**: el tema Material está en `src/styles/_theme.scss`. Los botones principales son `mat-flat-button`, que ya sale en rojo Equifax.
-- **Clases globales** (en `styles.scss`):
-  - `btn-neutral`: botones grises como Limpiar o Cancelar;
-  - `page-title`: título de página con línea inferior.
+- **Estilo "Tarjeta moderna"**: textos centrados en toda la interfaz.
+- **Clases globales** (en `src/styles/_layout.scss`):
+  - `surface-card` (+ `__header`, `__body`, `__actions`): tarjeta blanca de contenido;
+  - `data-table`: tabla `mat-table` con encabezados y celdas centrados;
+  - `btn-secondary`: botón secundario blanco con borde (Regresar, Limpiar, Cancelar), sobre `mat-stroked-button`;
+  - `btn-row`: acción de fila con contorno rojo (Salida, Ver Obs.), sobre `mat-stroked-button`.
+- **Título de página**: `<app-page-heading title="..." />` (muestra también organización · orquestación).
 - No usar `::ng-deep`.
 
 ## Datos de prueba e integración
@@ -59,6 +63,7 @@ Este repo contiene **UI Batch LATAM** (Equifax), una SPA en Angular 20 que corre
 - **Headers de contexto**: los endpoints de procesos requieren `organization` y `orchestration`. Se envían con `contextHeaders()` en el servicio.
 - **DTO**: cada respuesta del backend tiene su `*Dto` y una función `to*()` que la convierte al modelo del front. Las pantallas nunca usan DTOs.
 - No escribir hosts de backend a mano.
+- **Usuario y roles**: salen del token (`core/auth/jwt.ts` → `UserService`). Roles de la app: `LATAM_UI_BATCH_USER` y `LATAM_UI_BATCH_ADMIN` (en el token con prefijo `EFX_IC_ROLE_`). El rol en la UI solo decide qué se muestra; la autorización real la hace el backend.
 - **Identificadores**: el API usa el **nombre** de la organización y la orquestación (no hay `id`).
 - **Token local**: `token.json` en la raíz, en `.gitignore`. No versionar tokens ni credenciales.
 

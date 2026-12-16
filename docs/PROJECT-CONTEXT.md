@@ -46,20 +46,21 @@
 | Tema Equifax (rojo `#981e32`) y estructura de carpetas | ✅ Hecho |
 | Modal de selección Organización → Orquestación | ✅ Hecho, **conectado al API real** (`GET /api/organizations`) |
 | Header con navegación y cambio de contexto | ✅ Hecho |
-| Pizarra de Trabajo | ✅ Hecho, **conectada al API real** (`GET /api/listall`). Las descargas siguen simuladas. |
+| Procesos Actuales (antes Pizarra de Trabajo) | ✅ Hecho, **conectada al API real** (`GET /api/listall`). Las descargas siguen simuladas. |
 | Nuevo Procesamiento | ✅ Hecho: **sube el archivo a MFT (Files.com)** y luego crea el proceso (`POST /api/batch-processes`). |
-| Buscar Procesos (con selector de usuario para administradores) | ✅ Hecho (datos de prueba) |
+| Buscar Procesos | ✅ Hecho, **conectado al API real** (`POST /api/batch-processes/search`). El admin puede ver sus procesos, los de todos o los de un usuario. |
 | Páginas de error 403, 500 y no encontrada | ✅ Hecho |
 | Pruebas unitarias (Karma/Jasmine): 36 en verde | ✅ Hecho |
 | Configuración de ejecución (`APP_CONFIG`), token local (`token.json`), proxy e interceptores de URL base y auth | ✅ Hecho |
 | **Handshake con Liferay (token + dominio)** | ❌ Pendiente (stub en `load-app-config.ts`) |
-| **Integración HTTP de Buscar Procesos y descargas (Salida / Ver Obs.)** | ❌ Pendiente (siguen con datos de prueba) |
+| Usuario y roles leídos del token (JWT) | ✅ Hecho |
+| **Descargas reales (Salida / Ver Obs.)** | ❌ Pendiente (siguen simuladas) |
 | Subida a MFT (Files.com) desde la UI | ✅ Hecho y verificado contra UAT, mediante un proxy en el mismo dominio por CORS. Falta: nginx en los ambientes y la carpeta por orquestación. |
 | **Descargas reales (Salida / Ver Obs.)** | ❌ Pendiente |
 | Interceptores de errores globales y correlation id, guard de roles | ❌ Pendiente |
 | Jest, ESLint, Dockerfile, nginx, `env.js` y Jenkins | ❌ Pendiente |
 
-**Organizaciones, listado y creación de procesos vienen del backend.** Buscar Procesos y las descargas son de prueba (mocks en memoria). Cada punto que hay que reemplazar está marcado con `// TODO:` en el código.
+**Organizaciones, listado, creación y búsqueda de procesos vienen del backend.** Solo las descargas son de prueba. Cada punto que hay que reemplazar está marcado con `// TODO:` en el código.
 
 ---
 
@@ -112,10 +113,13 @@ src/
 │   ├── layout/header/                # Header: marca, navegación, contexto, botón 🏢
 │   ├── shared/
 │   │   ├── components/status-badge/  # Etiqueta de color por estado
+│   │   ├── components/page-heading/  # Título centrado + organización · orquestación
+│   │   ├── components/process-timespan/ # Columna Inicio / Término / Duración
+│   │   ├── utils/timespan.ts         # describeTimespan / formatDuration
 │   │   └── utils/save-file.ts        # Descargar un Blob en el navegador
 │   ├── features/                     # Una carpeta por pantalla
 │   │   ├── context-selector/         # Modal Organización → Orquestación + servicio que lo abre
-│   │   ├── workboard/                # Pizarra de Trabajo
+│   │   ├── workboard/                # Procesos Actuales + process-summary.ts (contadores)
 │   │   ├── new-process/              # Nuevo Procesamiento + validador, conteo de filas y process-submission.service.ts
 │   │   ├── search/                   # Buscar Procesos + date-range.validator.ts
 │   │   └── error/                    # 403 / 500 / no encontrada
@@ -159,18 +163,20 @@ token.json                            # Token local (NO versionado, en .gitignor
 - **Reabrir**: el botón 🏢 del header reabre el modal con "Cancelar" y con la selección actual precargada.
 - **Pantallas**: no se muestran hasta que existe un contexto (`@if (context.hasContext())` en `app.html`).
 
-### 5.2 Pizarra de Trabajo (`/workboard`, ruta por defecto)
+### 5.2 Procesos Actuales (`/workboard`, ruta por defecto)
 `features/workboard/`
 
+- **Estilo** (2026-12-15, "Tarjeta moderna", común a todas las pantallas): título centrado con `organización · orquestación` (`PageHeading`), contenido en tarjetas blancas (`.surface-card` en `src/styles/_layout.scss`), tablas centradas (`.data-table`). Diseño en `docs/superpowers/specs/2026-12-15-rediseno-procesos-actuales-design.md`.
 - **Botones**: "Nuevo Procesamiento" navega a `/new-process`. **No hay botón "Actualizar"**: la lista se recarga sola (ver "Recarga").
-- **Tabla** dentro del panel "Lista de Archivos Procesados", con las columnas No., Nombre del Archivo, Cantidad de Registros, Fecha del Procesamiento (`createdAt`, `yyyy-MM-dd HH:mm:ss`), Estado, Salida y Ver Obs.
+- **Resumen**: contadores Total, En curso (Pendiente + Validación + Ejecución), Finalizados y Cancelados, calculados en el front (`summarizeProcesses`). Un código desconocido cuenta solo en Total.
+- **Tabla** en la tarjeta "Lista de Archivos Procesados", con las columnas No., Archivo, Registros, **Inicio / Término / Duración**, Estado, Archivo procesado (Salida) y Observaciones (Ver Obs.).
+- **Inicio / Término / Duración** (`ProcessTimespan`): Inicio = `createdAt` (el proceso empieza cuando el usuario sube el archivo; `processDate` no se usa porque se guarda recién al entrar en Ejecución). Término = `processEndDate`. Formato `dd/MM/yyyy HH:mm → HH:mm` (fecha completa en el término si cae otro día) y debajo `⏱ 12 min` / `1 h 05 min` / `2 d 3 h`. Sin término: `inicio → —`, sin duración ni texto de estado (el estado tiene su columna). Si el término es anterior al inicio, no se muestra duración.
 - **Datos**: `GET /api/listall` con los headers `organization` y `orchestration`. El backend devuelve solo los procesos del usuario del token.
 - **Orden**: los más recientes primero. El No. más alto es el más reciente.
 - **Cantidad de registros**: `null` se muestra como `--`.
 - **Botones por fila** (reglas en `batch-process.model.ts`). **Mandan los flags del backend**:
   - **Salida** se habilita si `hasSuccess === true` (`canDownloadOutput`). El archivo es `successFilename`.
   - **Ver Obs.** se habilita si `hasErrors === true` (`canDownloadObservations`). El archivo es `errorFilename`.
-  - **Temporal (2026-12-09)**: mientras la descarga sea simulada, **ambos botones también se habilitan con el proceso FINALIZADO** (`statusCode` 004), aunque el backend no informe archivos. Quitar esa condición cuando existan los endpoints de descarga.
   - La descarga en sí **sigue simulada**, porque aún no hay endpoint, pero ya usa el nombre real del archivo.
 - **Paginación**: 15, 30 o 50 por página.
 - **Estados especiales**: barra de carga solo en la carga inicial (o mientras no hay datos), mensaje de error con "Reintentar" y la fila "No hay procesos registrados." cuando no hay datos.
@@ -184,7 +190,7 @@ token.json                            # Token local (NO versionado, en .gitignor
 ### 5.3 Nuevo Procesamiento (`/new-process`)
 `features/new-process/`
 
-- **Selección de archivo**: botón "Seleccionar archivo" sobre un `<input type=file accept=".csv,.txt">` oculto, con el nombre y el tamaño visibles. El basurero quita el archivo.
+- **Selección de archivo**: zona para **arrastrar y soltar** el archivo, con el botón "Seleccionar archivo" (sobre un `<input type=file accept=".csv,.txt">` oculto). El archivo soltado pasa por la misma validación; si se sueltan varios se toma el primero, y durante la subida se ignora. Una ficha muestra nombre, tamaño y registros; el basurero quita el archivo.
 - **Validaciones** (`csv-file.validator.ts`):
   - la extensión debe ser `.csv` o `.txt` (se valida la extensión, no el MIME, porque Excel en Windows reporta otro tipo);
   - **`.txt`** (desde 2026-12-09): se trata igual que un CSV (mismo contenido, se cuentan sus filas). Al subirlo a MFT se **renombra a `.csv`** con `toCsvFile()`, sin tocar el contenido, y se registra en el backend con ese nombre (`fileName` = `clientes.csv`). La UI solo le ahorra al usuario cambiar la extensión;
@@ -199,8 +205,8 @@ token.json                            # Token local (NO versionado, en .gitignor
   - el archivo se lee por stream, así que funciona hasta con 400 MB;
   - se muestra junto al nombre, por ejemplo "(27 bytes · 2 registros)";
   - un CSV sin filas con contenido se rechaza como vacío.
-- **Botones**: "Regresar" vuelve a `/workboard`. "Finalizar" se habilita solo con un archivo válido.
-- **Al finalizar**:
+- **Botones**: "Regresar" vuelve a `/workboard`. "Procesar" (antes "Finalizar") se habilita solo con un archivo válido.
+- **Al procesar**:
   `ProcessSubmissionService` ejecuta 3 etapas en orden; cada una empieza solo si la anterior terminó bien:
   1. **Key**: `GET /api/mft/session` devuelve la API key de Files.com en texto plano. En pantalla: "Preparando la subida a MFT…".
   2. **Subida a MFT** (`MftService.uploadFile`): "Subiendo archivo a MFT… NN %", con barra de avance real (ver §8.0.1). Al terminar entrega el **nombre único** del archivo en el bucket (`uniqueFileName`).
@@ -221,7 +227,17 @@ token.json                            # Token local (NO versionado, en .gitignor
   - no se aceptan fechas futuras;
   - Inicio no puede ser mayor que Término;
   - el rango máximo es **30 días** (`MAX_RANGE_DAYS` en `date-range.validator.ts`).
-- **Selector Usuario**: solo lo ven los administradores (`Role.Admin`). Lista los usuarios de la organización activa y por defecto trae al propio administrador. Los demás usuarios buscan solo sus propios procesos.
+- **Quién se busca** (`SearchScope` en `batch-process.model.ts`):
+  - **Usuario normal** (`LATAM_UI_BATCH_USER`): no ve ninguna opción; siempre busca **sus** procesos.
+  - **Administrador** (`LATAM_UI_BATCH_ADMIN`): selector **"Ver"** con tres opciones:
+    - **Mis procesos** (por defecto);
+    - **Todos los usuarios**;
+    - **Un usuario**: aparece un segundo selector con los usuarios que tienen procesos en la orquestación (`GET /api/batch-processes/users`), y es obligatorio elegir uno.
+  - Con "Todos los usuarios" o "Un usuario", la tabla agrega la columna **Usuario** (`userName` del API).
+  - **Seguridad**: el rol se lee del token solo para decidir qué se muestra; **el backend responde 403** si alguien sin rol admin pide procesos de otros usuarios.
+- **Llamada**: `POST /api/batch-processes/search` con los headers `organization`/`orchestration` y el body `{ startDate, endDate, allUsers, userId?, timeZone }`.
+  - Las fechas van en formato `dd/MM/yyyy` (día local).
+  - `timeZone` es la zona IANA del navegador (por ejemplo `America/Santiago`), para que el backend busque **días locales completos** y no días UTC.
 - **Botones**: "Buscar" se habilita con el formulario válido. "Limpiar" borra las fechas y los resultados.
 - **Resultados**: No., Nombre, Fecha (`dd-MM-yyyy`), Estado y Cantidad, en orden cronológico (No. 1 es el más antiguo) y con paginación de 15.
 - **Mensajes**: "Seleccione un rango de fechas y presione Buscar." antes de buscar, y "No se encontraron procesos en el rango seleccionado." si no hay resultados.
@@ -237,7 +253,7 @@ Los estados vienen de la tabla `batch_status`. El enum es `ProcessStatus` en `ba
   - PENDIENTE y códigos no contemplados: punto hueco, **sin animación**, porque son procesos en cola y algunos quedan pendientes por días;
   - FINALIZADO y CANCELADO: punto sólido sin animación.
   - Con `prefers-reduced-motion` la onda se desactiva.
-  - La tabla de la Pizarra usa `trackBy` (id), así que la recarga automática no reinicia la animación.
+  - La tabla de Procesos Actuales usa `trackBy` (id), así que la recarga automática no reinicia la animación.
 
 | `statusCode` | `status` (texto que se muestra) | Color |
 |---|---|---|
@@ -287,16 +303,16 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
 | Servicio | Método | Qué simula | Reemplazar por |
 |---|---|---|---|
 | ~~`OrganizationService`~~ | ~~`getOrganizations()`~~ | ✅ **Ya usa el API real**: `GET /ui-batch-latam-backend/api/organizations` | — |
-| `UserService` | `currentUser` (signal) | "Benjamín Salazar" (id 1); los otros usuarios de prueba son Carla Lorca y Elena Rodríguez. Es admin si `environment.mockAdmin` | Usuario y roles desde el backend o el token |
-| `UserService` | `getOrganizationUsers(organization)` | 3 usuarios | GET de usuarios de la organización (solo para admin) |
+| ~~`UserService`~~ | ~~`currentUser`~~ | ✅ **Se lee del token** (`core/auth/jwt.ts`): `UserId`, `name` y `roles` sin el prefijo `EFX_IC_ROLE_`. Solo si el token no es un JWT (modo mock con token `"local"`) se usa "Usuario Demo", admin según `environment.mockAdmin` | — |
+| ~~`UserService`~~ | ~~`getOrganizationUsers(organization, orchestration)`~~ | ✅ **Ya usa el API real**: `GET /api/batch-processes/users` | — |
 | ~~`BatchProcessService`~~ | ~~`getProcesses(organization, orchestration)`~~ | ✅ **Ya usa el API real**: `GET /api/listall` | — |
-| `BatchProcessService` | `searchProcesses(criteria)` | Genera procesos de prueba y filtra por usuario y rango de fechas | Endpoint de búsqueda (pendiente) |
+| ~~`BatchProcessService`~~ | ~~`searchProcesses(criteria)`~~ | ✅ **Ya usa el API real**: `POST /api/batch-processes/search` | — |
 | ~~`BatchProcessService`~~ | ~~`createProcess(organization, orchestration, fileName, uniqueFileName, recordsQuantity)`~~ | ✅ **Ya usa el API real**: `POST /api/batch-processes`, después de la subida a MFT. | — |
 | `BatchProcessService` | `downloadOutput` / `downloadObservations` | Blob CSV/TXT de ejemplo | Descarga real (backend/MFT) |
 
 - **Persistencia de los mocks**: guardan los datos en memoria (`mockStore`) y se pierden al recargar la página.
 - **Fechas de prueba**: se generan respecto del día de hoy, para que la búsqueda de los últimos 30 días encuentre resultados.
-- **Flag en `environment.development.ts`**: `mockAdmin: true` hace que el usuario demo sea administrador; poner `false` para probar como usuario normal.
+- **Flag `mockAdmin`**: solo aplica cuando el token no es un JWT (modo mock). Con un token real, los roles salen del token.
 - **Firmas de los métodos**: las pantallas solo dependen de ellas. Si se mantienen, la integración no requiere tocar los componentes.
 
 ---
@@ -393,6 +409,9 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 | API key de Files.com | `GET /ui-batch-latam-backend/api/mft/session` → texto plano con la key | ✅ Integrado (`MftService.getFilesApiKey`) |
 | Crear proceso | `POST /ui-batch-latam-backend/api/batch-processes` (headers `organization`, `orchestration`), body `{ fileName, uniqueFileName, recordsQuantity }` (`recordsQuantity` entero >= 0) → `{ id, fileName, recordsQuantity, statusCode, status, organization, orchestration }` | ✅ Integrado (`BatchProcessService.createProcess`) |
 
+| Buscar procesos | `POST /ui-batch-latam-backend/api/batch-processes/search` (headers `organization`, `orchestration`), body `{ startDate, endDate, allUsers, userId?, timeZone }`. 403 si un no admin pide procesos de otros | ✅ Integrado (`BatchProcessService.searchProcesses`) |
+| Usuarios con procesos (admin) | `GET /ui-batch-latam-backend/api/batch-processes/users` (headers `organization`, `orchestration`) → `[{ userId, name }]`. 403 si no es admin | ✅ Integrado (`UserService.getOrganizationUsers`) |
+
 **Headers de contexto**: los endpoints de procesos requieren `organization` y `orchestration`. Cada método de `BatchProcessService` los envía de forma explícita con `contextHeaders()`.
 
 **Mapeo de la respuesta**: se hace con `toBatchProcess()` en `batch-process.model.ts`. El texto del estado es `status` y el color sale de `statusCode` (001–005); un código no contemplado se muestra con color neutro.
@@ -451,8 +470,8 @@ ng build                        # build de producción → dist/ui-batch-latam-f
 **Prueba manual rápida:**
 
 1. Al abrir la app, elige una organización y una orquestación. Vienen del backend real; sin backend o sin token verás un error con "Reintentar".
-2. En la Pizarra, prueba Salida y Ver Obs.
-3. En Nuevo Procesamiento, sube un `.csv` y verás que aparece en la Pizarra.
+2. En Procesos Actuales, prueba Salida y Ver Obs.
+3. En Nuevo Procesamiento, sube un `.csv` y verás que aparece en Procesos Actuales.
 4. En Buscar Procesos, elige un rango dentro de los últimos 30 días.
 5. Con 🏢 cambia a otra orquestación; la cantidad de procesos de prueba varía según el nombre.
 
@@ -466,7 +485,7 @@ ng build                        # build de producción → dist/ui-batch-latam-f
 3. **Sin campo "Cantidad de registros"** en Nuevo Procesamiento: **la UI cuenta las filas del CSV** (todas cuentan, porque no hay encabezado) y las envía como `recordsQuantity`.
 4. Salida y Ver Obs. se habilitan según `hasSuccess` / `hasErrors` del backend.
 5. **El nombre del estado se toma del API** (campo `status`), incluido PENDIENTE. Esto reemplaza la regla del documento EX UI.docx, que mostraba solo 4 estados. El `statusCode` define solo el color.
-6. Buscar Procesos mantiene el **selector de usuario para administradores**.
+6. Buscar Procesos: el **administrador** puede ver sus procesos, los de todos los usuarios o los de un usuario específico; el **usuario normal** solo ve los suyos. El backend lo valida (403).
 7. Rango máximo de búsqueda: **30 días**, según `EX UI.docx`. 11919 usaba 365.
 8. Paleta Equifax: rojo `#981e32`, gris `#4d545a`, naranja `#ffa900`, gris de botón `#9d9d9d`. Fuente Open Sans.
 9. Material + grid de Bootstrap. **No** usar la librería propietaria `efx-*` de 10490.

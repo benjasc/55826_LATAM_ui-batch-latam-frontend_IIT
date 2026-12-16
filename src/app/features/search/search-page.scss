@@ -1,14 +1,6 @@
-.filters-panel {
-  margin-bottom: 1.5rem;
-
-  .panel-header,
-  .panel-header:hover {
-    background: #e2e2e2 !important;
-  }
-}
-
-form {
-  padding-top: 1rem;
+h2.surface-card__header {
+  margin: 0;
+  font-size: 1rem;
 }
 
 .hint {
@@ -16,6 +8,7 @@ form {
   font-size: 0.8rem;
   font-style: italic;
   color: var(--brand-gray);
+  text-align: center;
 }
 
 mat-form-field {
@@ -26,40 +19,23 @@ mat-form-field {
   margin: 0 0 0.5rem;
   font-size: 0.85rem;
   color: var(--brand-red);
+  text-align: center;
 }
 
-.actions {
-  display: flex;
-  gap: 1rem;
-  margin-top: 0.5rem;
-
-  button {
-    min-width: 12rem;
-  }
-}
-
-.results {
-  padding: 1.5rem;
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-
-  .page-title {
-    margin-bottom: 1rem;
-  }
+.surface-card__actions button {
+  min-width: 10rem;
 }
 
 .table-wrapper {
   overflow-x: auto;
 }
 
-table {
-  width: 100%;
-}
-
-th.mat-mdc-header-cell {
-  font-weight: 700;
+.file-name {
+  max-width: 20rem;
+  overflow: hidden;
   color: var(--brand-gray-dark);
+  font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -71,4 +47,8 @@ th.mat-mdc-header-cell {
   &--error {
     color: var(--brand-red);
   }
+}
+
+.hint-error {
+  color: var(--brand-red);
 }

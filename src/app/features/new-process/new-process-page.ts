@@ -8,16 +8,30 @@ import { Router, RouterLink } from '@angular/router';
 
 import { ContextService } from '@core/services/context.service';
 import { NotificationService } from '@core/services/notification.service';
+import { PageHeading } from '@shared/components/page-heading/page-heading';
 import { countCsvRecords } from './count-csv-records';
 import { formatFileSize, validateCsvFile } from './csv-file.validator';
 import { ProcessSubmissionService, SubmissionState, submissionErrorMessage } from './process-submission.service';
 
 @Component({
   selector: 'app-new-process-page',
-  imports: [DecimalPipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [
+    DecimalPipe,
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    PageHeading,
+  ],
   templateUrl: './new-process-page.html',
   styleUrl: './new-process-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    // Un archivo soltado fuera de la zona no debe hacer que el navegador lo abra y salga de la app.
+    '(window:dragover)': 'preventBrowserDrop($event)',
+    '(window:drop)': 'preventBrowserDrop($event)',
+  },
 })
 export class NewProcessPage {
   private readonly submission = inject(ProcessSubmissionService);
@@ -32,6 +46,8 @@ export class NewProcessPage {
   protected readonly recordsQuantity = signal<number | null>(null);
   protected readonly counting = signal(false);
   protected readonly fileError = signal<string | null>(null);
+  /** Hay un archivo arrastrándose sobre la zona. */
+  protected readonly dragging = signal(false);
   /** Estado del envío (obtener key → subir a MFT → registrar). null = sin envío en curso. */
   protected readonly submissionState = signal<SubmissionState | null>(null);
   protected readonly uploading = computed(() => this.submissionState() !== null);
@@ -82,10 +98,39 @@ export class NewProcessPage {
     const selected = input.files?.[0] ?? null;
     // Limpia el input para poder volver a elegir el mismo archivo.
     input.value = '';
-    if (!selected) {
+    if (selected) {
+      await this.selectFile(selected);
+    }
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (!this.uploading()) {
+      this.dragging.set(true);
+    }
+  }
+
+  protected preventBrowserDrop(event: DragEvent): void {
+    event.preventDefault();
+  }
+
+  protected onDragLeave(): void {
+    this.dragging.set(false);
+  }
+
+  /** Archivo soltado en la zona: se ignora durante la subida; con varios, se toma solo el primero. */
+  protected async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.dragging.set(false);
+    const dropped = event.dataTransfer?.files[0];
+    if (this.uploading() || !dropped) {
       return;
     }
+    await this.selectFile(dropped);
+  }
 
+  /** Valida el archivo y cuenta sus registros (mismo camino para el botón y para soltar). */
+  private async selectFile(selected: File): Promise<void> {
     const selection = ++this.selectionId;
     this.recordsQuantity.set(null);
 

@@ -44,6 +44,25 @@ function contextFrom(req) {
 
 const MISSING_CONTEXT = { status: 400, body: { message: 'Faltan los headers organization y orchestration.' } };
 
+/**
+ * Usuario "del token" en el mock (el mock no lee el JWT). Es admin: así se prueban todas las opciones de
+ * búsqueda. Las reglas reales de rol las aplica el backend.
+ */
+const MOCK_USER = { userId: 'usuario.demo', userName: 'Usuario Demo' };
+
+const sameContext = (p, context) =>
+  p.organization.toLowerCase() === context.organization.toLowerCase() &&
+  p.orchestration.toLowerCase() === context.orchestration.toLowerCase();
+
+/** "dd/MM/yyyy" -> Date (medianoche local del equipo; el mock ignora timeZone y usa la hora del PC). */
+function parseDay(text) {
+  if (text === undefined || text === null) return null;
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!match) return undefined;
+  const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+  return date.getDate() === Number(match[1]) ? date : undefined;
+}
+
 function beginUploadPart(ref, partNumber) {
   return [
     {
@@ -73,9 +92,47 @@ const ROUTES = [
   ['GET', /^\/ui-batch-latam-backend\/api\/listall$/, 'bearer', (req) => {
     const context = contextFrom(req);
     if (!context) return MISSING_CONTEXT;
-    const list = processes.filter(
-      (p) => p.organization === context.organization && p.orchestration === context.orchestration,
-    );
+    const list = processes
+      .filter((p) => sameContext(p, context) && p.userId === MOCK_USER.userId)
+      .sort((a, b) => b.id - a.id);
+    return { status: 200, body: list };
+  }],
+
+  // Búsqueda: { startDate, endDate (dd/MM/yyyy), allUsers?, userId?, timeZone? }
+  ['POST', /^\/ui-batch-latam-backend\/api\/batch-processes\/search$/, 'bearer', (req, body) => {
+    const context = contextFrom(req);
+    if (!context) return MISSING_CONTEXT;
+    const json = body ? JSON.parse(body.toString('utf8')) : {};
+    if (json.allUsers === true && json.userId) {
+      return { status: 400, body: { detail: 'allUsers and userId cannot be combined' } };
+    }
+    const start = parseDay(json.startDate);
+    const end = parseDay(json.endDate);
+    if (start === undefined || end === undefined) {
+      return { status: 400, body: { detail: 'Las fechas deben tener formato dd/MM/yyyy' } };
+    }
+    const endExclusive = end ? new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1) : null;
+    const target = json.allUsers === true ? null : json.userId || MOCK_USER.userId;
+    const list = processes
+      .filter((p) => sameContext(p, context))
+      .filter((p) => target === null || p.userId === target)
+      .filter((p) => {
+        const created = new Date(p.createdAt);
+        return (!start || created >= start) && (!endExclusive || created < endExclusive);
+      })
+      .sort((a, b) => b.id - a.id);
+    return { status: 200, body: list };
+  }],
+
+  // Usuarios con procesos en la organización/orquestación (selector "Un usuario" del admin)
+  ['GET', /^\/ui-batch-latam-backend\/api\/batch-processes\/users$/, 'bearer', (req) => {
+    const context = contextFrom(req);
+    if (!context) return MISSING_CONTEXT;
+    const users = new Map();
+    processes
+      .filter((p) => sameContext(p, context) && p.userId)
+      .forEach((p) => users.set(p.userId, { userId: p.userId, name: p.userName ?? null }));
+    const list = [...users.values()].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '') || a.userId.localeCompare(b.userId));
     return { status: 200, body: list };
   }],
 
@@ -106,6 +163,8 @@ const ROUTES = [
       statusCode: '001',
       status: 'PENDIENTE',
       ...context,
+      userId: MOCK_USER.userId,
+      userName: MOCK_USER.userName,
       hasErrors: null,
       errorFilename: null,
       hasSuccess: null,

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import {
   BatchProcess,
@@ -23,12 +23,15 @@ function process(
     fileName: `archivo-${id}.csv`,
     recordsQuantity: 10,
     createdAt,
+    processEndDate: null,
     status,
     statusLabel: { '001': 'PENDIENTE', '004': 'FINALIZADO', '005': 'CANCELADO' }[status as string] ?? 'OTRO',
     hasSuccess: flags.hasSuccess ?? false,
     successFileName: flags.hasSuccess ? `archivo-${id}_salida.csv` : null,
     hasErrors: flags.hasErrors ?? false,
     errorFileName: flags.hasErrors ? `archivo-${id}_errores.txt` : null,
+    userId: 'user-1',
+    userName: 'Usuario Uno',
   };
 }
 
@@ -46,19 +49,20 @@ describe('Reglas de descarga', () => {
     expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, ''))).toBeFalse();
   });
 
-  it('temporal: con el proceso FINALIZADO se habilitan ambas, aunque el backend no informe archivos', () => {
-    expect(canDownloadOutput(process(1, ProcessStatus.Finished, ''))).toBeTrue();
-    expect(canDownloadObservations(process(1, ProcessStatus.Finished, ''))).toBeTrue();
-    expect(canDownloadOutput(process(1, ProcessStatus.Execution, ''))).toBeFalse();
-    expect(canDownloadObservations(process(1, ProcessStatus.Pending, ''))).toBeFalse();
+  it('el estado no habilita las descargas: un FINALIZADO sin archivos informados no permite descargar', () => {
+    expect(canDownloadOutput(process(1, ProcessStatus.Finished, ''))).toBeFalse();
+    expect(canDownloadObservations(process(1, ProcessStatus.Finished, ''))).toBeFalse();
   });
 });
 
 describe('WorkboardPage', () => {
   let getProcesses: jasmine.Spy;
+  let getProcessesResult: Observable<BatchProcess[]>;
+
+  beforeEach(() => (getProcessesResult = of(PROCESSES)));
 
   async function render() {
-    getProcesses = jasmine.createSpy('getProcesses').and.returnValue(of(PROCESSES));
+    getProcesses = jasmine.createSpy('getProcesses').and.returnValue(getProcessesResult);
     TestBed.configureTestingModule({
       imports: [WorkboardPage],
       providers: [provideRouter([]), { provide: BatchProcessService, useValue: { getProcesses } }],
@@ -72,6 +76,38 @@ describe('WorkboardPage', () => {
   }
 
   const dataRows = (el: HTMLElement) => Array.from(el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)'));
+
+  it('muestra el título Procesos Actuales', async () => {
+    const el = await render();
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Procesos Actuales');
+  });
+
+  it('muestra los contadores por estado', async () => {
+    const el = await render();
+    const summary = Object.fromEntries(
+      Array.from(el.querySelectorAll('.summary__item')).map((item) => [
+        item.querySelector('.summary__label')?.textContent?.trim(),
+        item.querySelector('.summary__value')?.textContent?.trim(),
+      ]),
+    );
+    // Fixtures: un finalizado, un cancelado y un pendiente.
+    expect(summary).toEqual({ Total: '3', 'En curso': '1', Finalizados: '1', Cancelados: '1' });
+  });
+
+  it('si la carga falla no muestra contadores en cero', async () => {
+    getProcessesResult = throwError(() => new Error('boom'));
+    const el = await render();
+    expect(el.textContent).toContain('No fue posible cargar los procesos.');
+    expect(el.querySelector('.summary')).toBeNull();
+  });
+
+  it('muestra la columna Inicio / Término / Duración', async () => {
+    const el = await render();
+    expect(el.querySelectorAll('app-process-timespan').length).toBe(3);
+    const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent ?? '');
+    expect(headers.some((h) => h.includes('Inicio / Término /'))).toBeTrue();
+    expect(headers.some((h) => h.includes('Fecha del Procesamiento'))).toBeFalse();
+  });
 
   it('carga los procesos de la organización y orquestación activas', async () => {
     await render();

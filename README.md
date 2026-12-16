@@ -9,7 +9,7 @@ Interfaz web de **Batch Management LATAM** (Equifax). Se abre dentro de Liferay 
 Angular 20 (standalone, signals) · Angular Material 20 (M3) · grid y utilidades de Bootstrap 5.3 · RxJS 7.8 · Karma/Jasmine
 
 ## Requisitos
-- Node 20.19+ / 22.12+ / 24 (probado con 24.18)
+- **Node 22.15 o superior** (probado con 24.18). `npm start` usa `--use-system-ca` para confiar en los certificados de Windows (inspección SSL de la red corporativa), y esa opción no existe en versiones anteriores.
 - Angular CLI 20: `npm install -g @angular/cli@20` (opcional; también funciona `npx ng`)
 
 ## Uso
@@ -48,9 +48,10 @@ npm run start:mock        # terminal 2: la UI, con Files.com (MFT) también simu
 ## Estado
 - **Integrado con el backend**:
   - selección de organización y orquestación (`GET /api/organizations`);
-  - Pizarra de Trabajo (`GET /api/listall`);
-  - creación de procesos: subida del archivo a MFT (Files.com) y luego `POST /api/batch-processes`.
-- **Con datos de prueba**: Buscar Procesos y las descargas de Salida / Ver Obs.
+  - Procesos Actuales (`GET /api/listall`);
+  - creación de procesos: subida del archivo a MFT (Files.com) y luego `POST /api/batch-processes`;
+  - Buscar Procesos (`POST /api/batch-processes/search`, `GET /api/batch-processes/users`).
+- **Con datos de prueba**: las descargas de Salida / Ver Obs.
 - **Pendiente**:
   - handshake con Liferay;
   - integración HTTP del resto de las pantallas y MFT;

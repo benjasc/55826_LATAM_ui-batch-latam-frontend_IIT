@@ -29,8 +29,10 @@ export interface BatchProcess {
   fileName: string;
   /** Cantidad de registros del archivo de entrada (null si el backend no la informa). */
   recordsQuantity: number | null;
-  /** Fecha de creación del proceso (ISO 8601). Es la "Fecha del Procesamiento" que ve el usuario. */
+  /** Fecha de creación del proceso (ISO 8601). Es el "Inicio" que ve el usuario. */
   createdAt: string;
+  /** Fecha en que el proceso finalizó o se canceló (ISO 8601); null si aún no termina. Es el "Término". */
+  processEndDate: string | null;
   /** Código de estado (statusCode): define el color de la etiqueta. */
   status: ProcessStatus;
   /** Nombre del estado tal como lo envía el API (status), por ejemplo "PENDIENTE". */
@@ -41,6 +43,10 @@ export interface BatchProcess {
   /** Hay archivo de observaciones (registros con error) para descargar. */
   hasErrors: boolean;
   errorFileName: string | null;
+  /** Usuario que creó el proceso (claim UserId). */
+  userId: string | null;
+  /** Nombre del usuario que creó el proceso. */
+  userName: string | null;
 }
 
 /**
@@ -57,6 +63,7 @@ export interface BatchProcessDto {
   processEndDate?: string | null;
   /** Nombre único del archivo en el bucket; el backend lo usa para asociar los eventos de Pub/Sub. */
   uniqueFileName?: string | null;
+  statusUpdatedAt?: string | null;
   statusCode: string;
   status: string;
   organization: string;
@@ -65,6 +72,8 @@ export interface BatchProcessDto {
   errorFilename?: string | null;
   hasSuccess?: boolean | null;
   successFilename?: string | null;
+  userId?: string | null;
+  userName?: string | null;
 }
 
 /** Body de POST /api/batch-processes. */
@@ -84,14 +93,25 @@ export function toBatchProcess(dto: BatchProcessDto): BatchProcess {
     fileName: dto.fileName,
     recordsQuantity: dto.recordsQuantity ?? null,
     createdAt: dto.createdAt ?? new Date().toISOString(),
+    processEndDate: dto.processEndDate ?? null,
     status: dto.statusCode as ProcessStatus,
     statusLabel: dto.status,
     hasSuccess: dto.hasSuccess === true,
     successFileName: dto.successFilename ?? null,
     hasErrors: dto.hasErrors === true,
     errorFileName: dto.errorFilename ?? null,
+    userId: dto.userId ?? null,
+    userName: dto.userName ?? null,
   };
 }
+
+/**
+ * De quién son los procesos que se buscan:
+ * - mine: los del usuario del token (cualquier rol);
+ * - all: todos los usuarios (solo admin);
+ * - user: un usuario específico (solo admin).
+ */
+export type SearchScope = 'mine' | 'all' | 'user';
 
 /** Filtros de la pantalla Buscar Procesos. */
 export interface ProcessSearchCriteria {
@@ -99,23 +119,30 @@ export interface ProcessSearchCriteria {
   organization: string;
   /** Nombre de la orquestación activa. */
   orchestration: string;
-  userId: number;
   startDate: Date;
   endDate: Date;
+  scope: SearchScope;
+  /** Solo con scope 'user'. */
+  userId?: string | null;
 }
 
-/**
- * "Salida" se habilita cuando el backend informa que hay archivo de salida.
- * TODO (temporal): también con el proceso FINALIZADO, mientras la descarga sea simulada.
- */
+/** Body de POST /api/batch-processes/search. */
+export interface SearchBatchProcessesRequest {
+  /** dd/MM/yyyy (día local del usuario). */
+  startDate: string;
+  endDate: string;
+  allUsers: boolean;
+  userId?: string;
+  /** Zona horaria IANA del navegador, para que el backend use días locales y no UTC. */
+  timeZone: string;
+}
+
+/** "Salida" se habilita solo cuando el backend informa que hay archivo de salida (hasSuccess). */
 export function canDownloadOutput(process: BatchProcess): boolean {
-  return process.hasSuccess || process.status === ProcessStatus.Finished;
+  return process.hasSuccess;
 }
 
-/**
- * "Ver Obs." se habilita cuando el backend informa que hay archivo de observaciones.
- * TODO (temporal): también con el proceso FINALIZADO, mientras la descarga sea simulada.
- */
+/** "Ver Obs." se habilita solo cuando el backend informa que hay archivo de observaciones (hasErrors). */
 export function canDownloadObservations(process: BatchProcess): boolean {
-  return process.hasErrors || process.status === ProcessStatus.Finished;
+  return process.hasErrors;
 }

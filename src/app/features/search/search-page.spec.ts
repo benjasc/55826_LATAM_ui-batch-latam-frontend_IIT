@@ -1,77 +1,136 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
-import { BatchProcess, ProcessStatus } from '@core/models/batch-process.model';
 import { provideSpanishDates } from '@core/i18n/spanish-date-adapter';
-import { Role } from '@core/models/user.model';
+import { BatchProcess, ProcessStatus } from '@core/models/batch-process.model';
 import { BatchProcessService } from '@core/services/batch-process.service';
 import { ContextService } from '@core/services/context.service';
-import { MOCK_USERS, UserService } from '@core/services/user.service';
+import { UserService } from '@core/services/user.service';
 import { SearchPage } from './search-page';
 
-const RESULTS: BatchProcess[] = [
-  {
-    id: 1,
-    fileName: 'reciente.csv',
+function process(id: number, fileName: string, createdAt: string, userId: string): BatchProcess {
+  return {
+    id,
+    fileName,
     recordsQuantity: 5,
-    createdAt: '2026-11-05T10:00:00Z',
+    createdAt,
+    processEndDate: null,
     status: ProcessStatus.Finished,
     statusLabel: 'FINALIZADO',
     hasSuccess: true,
     successFileName: null,
     hasErrors: false,
     errorFileName: null,
-  },
-  {
-    id: 2,
-    fileName: 'antiguo.csv',
-    recordsQuantity: null,
-    createdAt: '2026-11-01T10:00:00Z',
-    status: ProcessStatus.Execution,
-    statusLabel: 'EJECUCIÓN',
-    hasSuccess: false,
-    successFileName: null,
-    hasErrors: false,
-    errorFileName: null,
-  },
+    userId,
+    userName: userId === 'otro.usuario' ? 'Otro Usuario' : 'Usuario Uno',
+  };
+}
+
+const RESULTS: BatchProcess[] = [
+  process(1, 'reciente.csv', '2026-11-05T10:00:00Z', 'user-1'),
+  process(2, 'antiguo.csv', '2026-11-01T10:00:00Z', 'otro.usuario'),
+];
+
+const USERS = [
+  { userId: 'user-1', name: 'Usuario Uno' },
+  { userId: 'otro.usuario', name: 'Otro Usuario' },
 ];
 
 describe('SearchPage', () => {
   let searchProcesses: jasmine.Spy;
+  let getOrganizationUsers: jasmine.Spy;
 
   async function render(isAdmin: boolean) {
     searchProcesses = jasmine.createSpy('searchProcesses').and.returnValue(of(RESULTS));
+    getOrganizationUsers = jasmine.createSpy('getOrganizationUsers').and.returnValue(of(USERS));
     TestBed.configureTestingModule({
       imports: [SearchPage],
-      providers: [provideSpanishDates(), { provide: BatchProcessService, useValue: { searchProcesses } }],
+      providers: [
+        provideSpanishDates(),
+        { provide: BatchProcessService, useValue: { searchProcesses } },
+        {
+          provide: UserService,
+          useValue: {
+            isAdmin: signal(isAdmin),
+            currentUser: signal({ userId: 'user-1', name: 'Usuario Uno', roles: [] }),
+            getOrganizationUsers,
+          },
+        },
+      ],
     });
-    const userService = TestBed.inject(UserService);
-    spyOn(userService, 'isAdmin').and.returnValue(isAdmin);
-    spyOn(userService, 'currentUser').and.returnValue({ ...MOCK_USERS[0], roles: [Role.User] });
-    spyOn(userService, 'getOrganizationUsers').and.returnValue(of(MOCK_USERS));
-    TestBed.inject(ContextService).setContext(
-      { name: 'ORG', orchestrations: [{ name: 'm' }] },
-      { name: 'm' },
-    );
+    TestBed.inject(ContextService).setContext({ name: 'ORG', orchestrations: [{ name: 'm' }] }, { name: 'm' });
 
     const fixture = TestBed.createComponent(SearchPage);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    const cmp = fixture.componentInstance as any;
     const settle = async () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    return { el, cmp, settle };
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const cmp = fixture.componentInstance as any;
+    const dataRows = () => Array.from(el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)'));
+    const headers = () => Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
+    return { el, cmp, settle, dataRows, headers };
   }
 
-  it('el selector de usuario solo aparece para administradores', async () => {
-    expect((await render(false)).el.textContent).not.toContain('Usuario');
-    TestBed.resetTestingModule();
-    expect((await render(true)).el.textContent).toContain('Usuario');
+  const NOV = { startDate: new Date(2026, 10, 1), endDate: new Date(2026, 10, 6) };
+
+  it('un usuario normal no ve la opción "Ver" y siempre busca sus procesos', async () => {
+    const { el, cmp, settle } = await render(false);
+    expect(el.textContent).not.toContain('Ver');
+    expect(getOrganizationUsers).not.toHaveBeenCalled();
+
+    cmp.form.patchValue({ ...NOV, scope: 'all' }); // aunque se forzara el valor, no aplica
+    cmp.search();
+    await settle();
+    expect(searchProcesses).toHaveBeenCalledWith({
+      ...NOV,
+      scope: 'mine',
+      userId: null,
+      organization: 'ORG',
+      orchestration: 'm',
+    });
+  });
+
+  it('el admin ve "Ver" y por defecto busca sus procesos, sin columna Usuario', async () => {
+    const { el, cmp, settle, headers } = await render(true);
+    expect(el.textContent).toContain('Ver');
+    cmp.form.patchValue(NOV);
+    cmp.search();
+    await settle();
+    expect(searchProcesses.calls.mostRecent().args[0].scope).toBe('mine');
+    expect(headers()).not.toContain('Usuario');
+  });
+
+  it('el admin puede buscar todos los usuarios y ve la columna Usuario', async () => {
+    const { cmp, settle, headers, dataRows } = await render(true);
+    cmp.form.patchValue({ ...NOV, scope: 'all' });
+    cmp.search();
+    await settle();
+    expect(searchProcesses.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ scope: 'all', userId: null }));
+    expect(headers()).toContain('Usuario');
+    expect(dataRows()[0].textContent).toContain('Otro Usuario');
+  });
+
+  it('el admin puede buscar por usuario: carga los usuarios de la orquestación y exige elegir uno', async () => {
+    const { el, cmp, settle } = await render(true);
+    expect(getOrganizationUsers).toHaveBeenCalledWith('ORG', 'm');
+
+    cmp.form.patchValue({ ...NOV, scope: 'user' });
+    await settle();
+    expect(el.textContent).toContain('Usuario');
+    expect(cmp.form.hasError('userRequired')).toBeTrue();
+    cmp.search();
+    expect(searchProcesses).not.toHaveBeenCalled();
+
+    cmp.form.patchValue({ userId: 'otro.usuario' });
+    cmp.search();
+    await settle();
+    expect(searchProcesses.calls.mostRecent().args[0]).toEqual(
+      jasmine.objectContaining({ scope: 'user', userId: 'otro.usuario' }),
+    );
   });
 
   it('antes de buscar muestra la indicación y Buscar está deshabilitado', async () => {
@@ -81,27 +140,30 @@ describe('SearchPage', () => {
     expect(buscar.disabled).toBeTrue();
   });
 
-  it('busca con las fechas, el usuario y el contexto, y numera en orden cronológico', async () => {
-    const { el, cmp, settle } = await render(true);
-    cmp.form.setValue({ startDate: new Date(2026, 10, 1), endDate: new Date(2026, 10, 6), userId: 2 });
+  it('numera los resultados en orden cronológico', async () => {
+    const { cmp, settle, dataRows } = await render(false);
+    cmp.form.patchValue(NOV);
     cmp.search();
     await settle();
-
-    expect(searchProcesses).toHaveBeenCalledWith({
-      startDate: new Date(2026, 10, 1),
-      endDate: new Date(2026, 10, 6),
-      userId: 2,
-      organization: 'ORG',
-      orchestration: 'm',
-    });
-    const rows = Array.from(el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)')).map((r) => [
-      r.children[0].textContent?.trim(),
-      r.children[1].textContent?.trim(),
-    ]);
-    expect(rows).toEqual([
+    expect(dataRows().map((r) => [r.children[0].textContent?.trim(), r.children[1].textContent?.trim()])).toEqual([
       ['1', 'antiguo.csv'],
       ['2', 'reciente.csv'],
     ]);
+  });
+
+  it('muestra Inicio / Término / Duración en los resultados', async () => {
+    const { el, cmp, settle, headers } = await render(false);
+    cmp.form.patchValue(NOV);
+    cmp.search();
+    await settle();
+    expect(el.querySelectorAll('app-process-timespan').length).toBe(2);
+    expect(headers().some((h) => h?.includes('Inicio / Término /'))).toBeTrue();
+    expect(headers().some((h) => h?.includes('Fecha del Procesamiento'))).toBeFalse();
+  });
+
+  it('muestra el título con el contexto activo', async () => {
+    const { el } = await render(false);
+    expect(el.querySelector('app-page-heading h1')?.textContent?.trim()).toBe('Buscar Procesos');
   });
 
   it('no permite buscar con un rango mayor a 30 días', async () => {
@@ -112,17 +174,18 @@ describe('SearchPage', () => {
     expect(searchProcesses).not.toHaveBeenCalled();
   });
 
-  it('Limpiar borra las fechas y los resultados', async () => {
-    const { el, cmp, settle } = await render(false);
-    cmp.form.patchValue({ startDate: new Date(2026, 10, 1), endDate: new Date(2026, 10, 6) });
+  it('Limpiar borra las fechas, vuelve a "Mis procesos" y quita los resultados', async () => {
+    const { el, cmp, settle, dataRows } = await render(true);
+    cmp.form.patchValue({ ...NOV, scope: 'all' });
     cmp.search();
     await settle();
-    expect(el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)').length).toBe(2);
+    expect(dataRows().length).toBe(2);
 
     cmp.clear();
     await settle();
     expect(cmp.form.controls.startDate.value).toBeNull();
-    expect(el.querySelectorAll('tr.mat-mdc-row:not(.mat-mdc-no-data-row)').length).toBe(0);
+    expect(cmp.form.controls.scope.value).toBe('mine');
+    expect(dataRows().length).toBe(0);
     expect(el.textContent).toContain('Seleccione un rango de fechas y presione Buscar.');
   });
 });

@@ -26,6 +26,9 @@
     ]
   },
   "private": true,
+  "engines": {
+    "node": ">=22.15.0"
+  },
   "dependencies": {
     "@angular/cdk": "^20.2.14",
     "@angular/common": "^20.3.0",

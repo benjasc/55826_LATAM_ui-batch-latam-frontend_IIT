@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>¿Cuál configuración desea utilizar?</h2>
+<h2 mat-dialog-title class="dialog-title">¿Cuál configuración desea utilizar?</h2>
 
 <mat-dialog-content>
   <form [formGroup]="form" class="context-form" (ngSubmit)="accept()" id="context-form">
@@ -32,9 +32,9 @@
   </form>
 </mat-dialog-content>
 
-<mat-dialog-actions>
+<mat-dialog-actions align="center">
   @if (data.dismissible) {
-    <button mat-stroked-button type="button" (click)="cancel()">Cancelar</button>
+    <button mat-stroked-button type="button" class="btn-secondary" (click)="cancel()">Cancelar</button>
   }
   <button mat-flat-button type="submit" form="context-form" [disabled]="form.invalid">Aceptar</button>
 </mat-dialog-actions>

@@ -1,47 +1,60 @@
-<section class="card">
-  <h1 class="page-title">Nuevo Procesamiento</h1>
+<app-page-heading title="Nuevo Procesamiento" />
 
-  <div class="upload">
-    <p class="upload-label">Ingrese archivo en formato csv o txt:</p>
+<section class="surface-card upload-card">
+  <div class="surface-card__body">
+    <!-- Input nativo oculto: se abre con el botón "Seleccionar archivo" -->
+    <input #fileInput type="file" accept=".csv,.txt" hidden (change)="onFileSelected($event)" />
 
-    <div class="file-row">
-      <!-- Input nativo oculto: se abre con el botón "Seleccionar archivo" -->
-      <input #fileInput type="file" accept=".csv,.txt" hidden (change)="onFileSelected($event)" />
+    <div
+      class="dropzone"
+      [class.dropzone--active]="dragging()"
+      [class.dropzone--error]="fileError()"
+      [class.dropzone--disabled]="uploading()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave()"
+      (drop)="onDrop($event)"
+    >
+      <mat-icon class="dropzone__icon">upload_file</mat-icon>
+      <p class="dropzone__title">Arrastra tu archivo aquí</p>
+      <p class="dropzone__or">o</p>
+      <button
+        mat-stroked-button
+        class="btn-secondary"
+        type="button"
+        (click)="openFilePicker()"
+        [disabled]="uploading()"
+      >
+        Seleccionar archivo
+      </button>
+      <p class="dropzone__hint">Formato csv o txt</p>
+    </div>
 
-      <div class="file-box" [class.file-box--error]="fileError()">
-        <button mat-stroked-button type="button" (click)="openFilePicker()" [disabled]="uploading()">
-          <mat-icon>upload_file</mat-icon>
-          Seleccionar archivo
-        </button>
-        <span class="file-name">
-          @if (file(); as selected) {
-            {{ selected.name }}
-            <span class="file-size">
-              ({{ fileSize() }}
-              @if (counting()) {
-                · contando registros…
-              } @else if (recordsQuantity() !== null) {
-                · {{ recordsQuantity() | number }} {{ recordsQuantity() === 1 ? 'registro' : 'registros' }}
-              })
-            </span>
-          } @else {
-            Ningún archivo seleccionado
+    @if (file(); as selected) {
+      <div class="file-chip">
+        <mat-icon>description</mat-icon>
+        <span class="file-chip__name" [title]="selected.name">{{ selected.name }}</span>
+        <span class="file-chip__meta">
+          {{ fileSize() }}
+          @if (counting()) {
+            · contando registros…
+          } @else if (recordsQuantity() !== null) {
+            · {{ recordsQuantity() | number }} {{ recordsQuantity() === 1 ? 'registro' : 'registros' }}
           }
         </span>
+        <button
+          mat-icon-button
+          type="button"
+          matTooltip="Eliminar archivo"
+          aria-label="Eliminar archivo"
+          [disabled]="uploading()"
+          (click)="removeFile()"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
       </div>
-
-      <button
-        mat-flat-button
-        class="btn-delete"
-        type="button"
-        matTooltip="Eliminar archivo"
-        aria-label="Eliminar archivo"
-        [disabled]="!file() || uploading()"
-        (click)="removeFile()"
-      >
-        <mat-icon>delete</mat-icon>
-      </button>
-    </div>
+    } @else {
+      <p class="no-file">Ningún archivo seleccionado</p>
+    }
 
     @if (fileError(); as error) {
       <p class="file-error" role="alert">{{ error }}</p>
@@ -65,8 +78,8 @@
     }
   </div>
 
-  <footer class="actions">
-    <a mat-flat-button routerLink="/workboard" [class.disabled-link]="uploading()">Regresar</a>
-    <button mat-flat-button type="button" [disabled]="!canFinish()" (click)="finish()">Finalizar</button>
+  <footer class="surface-card__actions">
+    <a mat-stroked-button class="btn-secondary" routerLink="/workboard" [class.disabled-link]="uploading()">Regresar</a>
+    <button mat-flat-button type="button" [disabled]="!canFinish()" (click)="finish()">Procesar</button>
   </footer>
 </section>
