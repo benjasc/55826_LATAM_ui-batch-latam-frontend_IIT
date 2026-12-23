@@ -25,6 +25,9 @@ token.json
 # env.js se genera en el contenedor a partir de env.template.js
 src/assets/env/env.js
 
+# Se genera en cada npm install (scripts/generate-version.js)
+public/manage/version.json
+
 # Tests y calidad (Jest / Sonar)
 /coverage
 test-report.xml

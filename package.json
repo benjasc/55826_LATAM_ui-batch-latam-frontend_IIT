@@ -1,9 +1,9 @@
 {
   "name": "ui-batch-latam-frontend",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "scripts": {
     "ng": "ng",
-    "postinstall": "node scripts/ensure-token.mjs",
+    "postinstall": "node scripts/ensure-token.mjs && node scripts/generate-version.js",
     "prestart": "node scripts/ensure-token.mjs",
     "start": "node --use-system-ca node_modules/@angular/cli/bin/ng.js serve",
     "prestart:mock": "node scripts/ensure-token.mjs",
