@@ -50,7 +50,7 @@
 | Nuevo Procesamiento | ✅ Hecho: **sube el archivo a MFT (Files.com)** y luego crea el proceso (`POST /api/batch-processes`). |
 | Buscar Procesos | ✅ Hecho, **conectado al API real** (`POST /api/batch-processes/search`). El admin puede ver sus procesos, los de todos o los de un usuario. |
 | Páginas de error 403, 500 y no encontrada | ✅ Hecho |
-| Pruebas unitarias (Karma/Jasmine): 36 en verde | ✅ Hecho |
+| Pruebas unitarias (Jest, como 10490): 127 en verde, cobertura ~89 % | ✅ Hecho |
 | Configuración de ejecución (`APP_CONFIG`), token local (`token.json`), proxy e interceptores de URL base y auth | ✅ Hecho |
 | **Handshake con Liferay (token + dominio)** | ❌ Pendiente (stub en `load-app-config.ts`) |
 | Usuario y roles leídos del token (JWT) | ✅ Hecho |
@@ -79,7 +79,7 @@
 | Inyección | `inject()`, no constructores. |
 | Inputs | `input()` / `input.required()`. Las rutas pasan `data` como inputs gracias a `withComponentInputBinding()`. |
 | Idioma | Todo el texto visible está en **español**. `LOCALE_ID = 'es'`, paginador y calendario en español. |
-| Tests | Karma + Jasmine (lo que trae Angular por defecto). Hay que migrar a Jest como en 10490 (pendiente). |
+| Tests | **Jest 29** + `jest-preset-angular` 14 (como 10490), en jsdom. `npm test` = `jest --coverage`; genera `coverage/lcov.info` y `test-report.xml` (`jest-sonar-reporter`) para Sonar. Configuración: `jest.config.js`, `setup-jest.ts` (zone.js + polyfills de `TextEncoder`, `Blob.stream()`/`text()`), `tsconfig.spec.json`. Migrado desde Karma/Jasmine el 2026-12-23. |
 
 ---
 
@@ -444,7 +444,7 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 - El token de Okta trae los roles con el prefijo `EFX_IC_ROLE_` (por ejemplo `EFX_IC_ROLE_LATAM_UI_BATCH_USER`). Confirmar si el backend lo quita.
 
 ### 8.5 Infraestructura (copiar de 10490)
-- **Jest**: `jest-preset-angular` y quitar Karma. Mantener los alias en `moduleNameMapper`. Para Sonar: `coverage/lcov.info`.
+- **Jest**: ✅ hecho (2026-12-23), ver §Tests.
 - **ESLint**: flat config de angular-eslint 20, con las reglas estrictas de 10490.
 - **Configuración en tiempo de ejecución**: `src/assets/env/env.template.js` + `generate-env.sh` (lee `/opt/config/application.properties` y ejecuta `envsubst`), y `index.html` carga `env.js`.
 - **Docker y nginx**: imagen golden `nginx:alpine`, puerto 8080, `try_files ... /index.html`, sin caché. Exponer `manage/health.json` y `manage/version.json`.
@@ -461,7 +461,7 @@ npm install                     # también crea token.json vacío si no existe
 # o usa el backend simulado: npm run mock:api (cualquier token sirve, ej. "local")
 npm start                       # http://localhost:4200 (ng serve con --use-system-ca + proxy a :8080; sube a Files.com de UAT)
 npm run start:mock              # igual, pero Files.com también simulado por el mock (usar con npm run mock:api)
-ng test --watch=false           # pruebas (Karma + Chrome)
+npm test                        # pruebas (Jest, sin navegador) + cobertura para Sonar
 ng build                        # build de producción → dist/ui-batch-latam-frontend
 ```
 

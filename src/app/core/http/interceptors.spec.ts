@@ -40,7 +40,7 @@ describe('Interceptores HTTP', () => {
     http.get('https://mft.latam.equifax.com/api/v2.0/files').subscribe();
 
     const req = httpMock.expectOne('https://mft.latam.equifax.com/api/v2.0/files');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
   });
 
@@ -49,7 +49,7 @@ describe('Interceptores HTTP', () => {
     http.post('/mft-api/api/rest/v1/file_actions/begin_upload/x', {}).subscribe();
 
     const req = httpMock.expectOne('/mft-api/api/rest/v1/file_actions/begin_upload/x');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
   });
 
@@ -58,7 +58,7 @@ describe('Interceptores HTTP', () => {
     http.get('/ui-batch-latam-backend/api/organizations').subscribe();
 
     const req = httpMock.expectOne('/ui-batch-latam-backend/api/organizations');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
   });
 });

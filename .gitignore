@@ -9,7 +9,7 @@
 # Dependencies
 /node_modules
 
-# Angular cache (se regenera con ng serve / ng build / ng test)
+# Angular cache (se regenera con ng serve / ng build)
 /.angular
 
 # Logs
@@ -25,7 +25,7 @@ token.json
 # env.js se genera en el contenedor a partir de env.template.js
 src/assets/env/env.js
 
-# Tests y calidad (Karma / Jest / Sonar)
+# Tests y calidad (Jest / Sonar)
 /coverage
 test-report.xml
 .scannerwork/

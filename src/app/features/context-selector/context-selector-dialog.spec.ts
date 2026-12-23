@@ -11,10 +11,10 @@ const ORGANIZATIONS: Organization[] = [
 ];
 
 describe('ContextSelectorDialog', () => {
-  let close: jasmine.Spy;
+  let close: jest.Mock;
 
   function create(data: ContextSelectorDialogData, before?: () => void) {
-    close = jasmine.createSpy('close');
+    close = jest.fn();
     TestBed.configureTestingModule({
       imports: [ContextSelectorDialog],
       providers: [
@@ -31,8 +31,8 @@ describe('ContextSelectorDialog', () => {
 
   it('inicia sin selección y con Aceptar deshabilitado', () => {
     const { cmp, el } = create({ organizations: ORGANIZATIONS, dismissible: false });
-    expect(cmp.form.invalid).toBeTrue();
-    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBeTrue();
+    expect(cmp.form.invalid).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
     expect(el.textContent).not.toContain('Cancelar');
   });
 
@@ -40,7 +40,7 @@ describe('ContextSelectorDialog', () => {
     const { cmp } = create({ organizations: ORGANIZATIONS, dismissible: false });
     cmp.form.controls.organization.setValue(ORGANIZATIONS[1]);
     expect(cmp.form.controls.orchestration.value).toEqual({ name: 'm3' });
-    expect(cmp.showOrchestrationSelect()).toBeFalse();
+    expect(cmp.showOrchestrationSelect()).toBe(false);
   });
 
   it('limpia la orquestación al cambiar de organización', () => {

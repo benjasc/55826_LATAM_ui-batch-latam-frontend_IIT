@@ -109,7 +109,7 @@ describe('MftService', () => {
     ]);
     await nextStep();
     const put = httpMock.expectOne('/s/1');
-    expect(put.request.headers.has('Host')).toBeFalse();
+    expect(put.request.headers.has('Host')).toBe(false);
     expect(put.request.headers.get('x-extra')).toBe('ok');
     put.flush('', { headers: { ETag: 'e' } });
     await nextStep();
@@ -146,7 +146,7 @@ describe('MftService', () => {
     // 2. PUT de los bytes
     const put = httpMock.expectOne('https://storage.example.com/upload?sig=abc');
     expect(put.request.method).toBe('PUT');
-    expect(put.request.headers.has('X-FilesAPI-Key')).toBeFalse();
+    expect(put.request.headers.has('X-FilesAPI-Key')).toBe(false);
     expect(put.request.headers.get('x-amz-acl')).toBe('private');
     expect((put.request.body as Blob).size).toBe(file.size);
     put.event({ type: HttpEventType.UploadProgress, loaded: 4, total: file.size });
@@ -173,7 +173,7 @@ describe('MftService', () => {
       path: PATH,
       uniqueFileName: 'BATHICLAT62161UAT_clientes20261208171659000.csv',
     });
-    expect(completed).toBeTrue();
+    expect(completed).toBe(true);
   });
 
   it('sube en varias partes cuando el archivo supera partsize', async () => {
@@ -207,7 +207,7 @@ describe('MftService', () => {
     ]);
     end.flush({ path: PATH });
     await nextStep();
-    expect(completed).toBeTrue();
+    expect(completed).toBe(true);
   });
 
   it('si falla el PUT, no finaliza y emite el error', async () => {

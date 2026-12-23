@@ -11,7 +11,7 @@ import {
 import { App } from './app';
 
 describe('App', () => {
-  let open: jasmine.Spy;
+  let open: jest.Mock;
   const loading = signal(false);
 
   function render() {
@@ -25,15 +25,16 @@ describe('App', () => {
   }
 
   it('al iniciar abre el modal obligatorio de organización', () => {
-    open = jasmine.createSpy('open').and.returnValue(of(true));
+    open = jest.fn().mockReturnValue(of(true));
     render();
     expect(open).toHaveBeenCalledWith(false);
   });
 
   it('si el backend responde 401 muestra el error y permite reintentar', () => {
-    open = jasmine
-      .createSpy('open')
-      .and.returnValues(throwError(() => new HttpErrorResponse({ status: 401 })), of(true));
+    open = jest
+      .fn()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })))
+      .mockReturnValueOnce(of(true));
     const { fixture, el } = render();
     expect(el.textContent).toContain('No autorizado');
 
@@ -44,13 +45,13 @@ describe('App', () => {
   });
 
   it('si el usuario no tiene organizaciones lo informa', () => {
-    open = jasmine.createSpy('open').and.returnValue(throwError(() => new NoOrganizationsError()));
+    open = jest.fn().mockReturnValue(throwError(() => new NoOrganizationsError()));
     const { el } = render();
     expect(el.textContent).toContain('no tiene organizaciones con orquestaciones asociadas');
   });
 
   it('mientras se obtienen las organizaciones muestra la tarjeta de carga', () => {
-    open = jasmine.createSpy('open').and.returnValue(of(true));
+    open = jest.fn().mockReturnValue(of(true));
     loading.set(true);
     const { fixture, el } = render();
     expect(el.textContent).toContain('Cargando sus organizaciones…');
@@ -61,7 +62,7 @@ describe('App', () => {
   });
 
   it('si no hay conexión con el backend lo informa', () => {
-    open = jasmine.createSpy('open').and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    open = jest.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     const { el } = render();
     expect(el.textContent).toContain('No fue posible conectar con el servidor');
   });

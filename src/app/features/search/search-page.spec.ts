@@ -38,12 +38,12 @@ const USERS = [
 ];
 
 describe('SearchPage', () => {
-  let searchProcesses: jasmine.Spy;
-  let getOrganizationUsers: jasmine.Spy;
+  let searchProcesses: jest.Mock;
+  let getOrganizationUsers: jest.Mock;
 
   async function render(isAdmin: boolean) {
-    searchProcesses = jasmine.createSpy('searchProcesses').and.returnValue(of(RESULTS));
-    getOrganizationUsers = jasmine.createSpy('getOrganizationUsers').and.returnValue(of(USERS));
+    searchProcesses = jest.fn().mockReturnValue(of(RESULTS));
+    getOrganizationUsers = jest.fn().mockReturnValue(of(USERS));
     TestBed.configureTestingModule({
       imports: [SearchPage],
       providers: [
@@ -100,7 +100,7 @@ describe('SearchPage', () => {
     cmp.form.patchValue(NOV);
     cmp.search();
     await settle();
-    expect(searchProcesses.calls.mostRecent().args[0].scope).toBe('mine');
+    expect(searchProcesses.mock.lastCall![0].scope).toBe('mine');
     expect(headers()).not.toContain('Usuario');
   });
 
@@ -109,7 +109,7 @@ describe('SearchPage', () => {
     cmp.form.patchValue({ ...NOV, scope: 'all' });
     cmp.search();
     await settle();
-    expect(searchProcesses.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ scope: 'all', userId: null }));
+    expect(searchProcesses.mock.lastCall![0]).toEqual(expect.objectContaining({ scope: 'all', userId: null }));
     expect(headers()).toContain('Usuario');
     expect(dataRows()[0].textContent).toContain('Otro Usuario');
   });
@@ -121,15 +121,15 @@ describe('SearchPage', () => {
     cmp.form.patchValue({ ...NOV, scope: 'user' });
     await settle();
     expect(el.textContent).toContain('Usuario');
-    expect(cmp.form.hasError('userRequired')).toBeTrue();
+    expect(cmp.form.hasError('userRequired')).toBe(true);
     cmp.search();
     expect(searchProcesses).not.toHaveBeenCalled();
 
     cmp.form.patchValue({ userId: 'otro.usuario' });
     cmp.search();
     await settle();
-    expect(searchProcesses.calls.mostRecent().args[0]).toEqual(
-      jasmine.objectContaining({ scope: 'user', userId: 'otro.usuario' }),
+    expect(searchProcesses.mock.lastCall![0]).toEqual(
+      expect.objectContaining({ scope: 'user', userId: 'otro.usuario' }),
     );
   });
 
@@ -137,7 +137,7 @@ describe('SearchPage', () => {
     const { el } = await render(false);
     expect(el.textContent).toContain('Seleccione un rango de fechas y presione Buscar.');
     const buscar = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Buscar'))!;
-    expect(buscar.disabled).toBeTrue();
+    expect(buscar.disabled).toBe(true);
   });
 
   it('numera los resultados en orden cronológico', async () => {
@@ -157,8 +157,8 @@ describe('SearchPage', () => {
     cmp.search();
     await settle();
     expect(el.querySelectorAll('app-process-timespan').length).toBe(2);
-    expect(headers().some((h) => h?.includes('Inicio / Término /'))).toBeTrue();
-    expect(headers().some((h) => h?.includes('Fecha del Procesamiento'))).toBeFalse();
+    expect(headers().some((h) => h?.includes('Inicio / Término /'))).toBe(true);
+    expect(headers().some((h) => h?.includes('Fecha del Procesamiento'))).toBe(false);
   });
 
   it('muestra el título con el contexto activo', async () => {
@@ -169,7 +169,7 @@ describe('SearchPage', () => {
   it('no permite buscar con un rango mayor a 30 días', async () => {
     const { cmp } = await render(false);
     cmp.form.patchValue({ startDate: new Date(2026, 0, 1), endDate: new Date(2026, 1, 15) });
-    expect(cmp.form.hasError('rangeTooLong')).toBeTrue();
+    expect(cmp.form.hasError('rangeTooLong')).toBe(true);
     cmp.search();
     expect(searchProcesses).not.toHaveBeenCalled();
   });

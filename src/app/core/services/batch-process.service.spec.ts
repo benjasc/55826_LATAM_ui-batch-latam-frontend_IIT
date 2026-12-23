@@ -87,14 +87,14 @@ describe('BatchProcessService', () => {
 
     service.searchProcesses({ ...criteria, scope: 'all' }).subscribe();
     req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes/search');
-    expect(req.request.body.allUsers).toBeTrue();
+    expect(req.request.body.allUsers).toBe(true);
     expect(req.request.body.userId).toBeUndefined();
     req.flush([]);
 
     let result: BatchProcess[] | undefined;
     service.searchProcesses({ ...criteria, scope: 'user', userId: 'otro.usuario' }).subscribe((r) => (result = r));
     req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes/search');
-    expect(req.request.body.allUsers).toBeFalse();
+    expect(req.request.body.allUsers).toBe(false);
     expect(req.request.body.userId).toBe('otro.usuario');
     req.flush([
       {
@@ -141,6 +141,6 @@ describe('BatchProcessService', () => {
 
     expect(created?.id).toBe(2);
     expect(created?.status).toBe(ProcessStatus.Pending);
-    expect(created?.hasSuccess).toBeFalse();
+    expect(created?.hasSuccess).toBe(false);
   });
 });

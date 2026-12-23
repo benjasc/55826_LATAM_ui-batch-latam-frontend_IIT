@@ -12,22 +12,22 @@ import {
 } from './process-submission.service';
 
 describe('ProcessSubmissionService', () => {
-  let mft: jasmine.SpyObj<MftService>;
-  let createProcess: jasmine.Spy;
+  let mft: jest.Mocked<MftService>;
+  let createProcess: jest.Mock;
   const file = new File(['a;1\nb;2'], 'clientes.csv');
   const request = { organization: 'ORG', orchestration: 'orq', file, recordsQuantity: 2 };
 
   beforeEach(() => {
-    mft = jasmine.createSpyObj<MftService>('MftService', ['getFilesApiKey', 'uploadFile', 'inboundFolder']);
-    mft.getFilesApiKey.and.returnValue(of('KEY'));
-    mft.inboundFolder.and.returnValue('interconnect/orq/inbound');
-    mft.uploadFile.and.returnValue(
+    mft = { getFilesApiKey: jest.fn(), uploadFile: jest.fn(), inboundFolder: jest.fn() } as unknown as jest.Mocked<MftService>;
+    mft.getFilesApiKey.mockReturnValue(of('KEY'));
+    mft.inboundFolder.mockReturnValue('interconnect/orq/inbound');
+    mft.uploadFile.mockReturnValue(
       of(
         { loaded: 3, total: 7 },
         { loaded: 7, total: 7, path: 'interconnect/orq/inbound/clientes.csv', uniqueFileName: 'BATH_clientes.csv' },
       ),
     );
-    createProcess = jasmine.createSpy('createProcess').and.returnValue(of({ id: 9 }));
+    createProcess = jest.fn().mockReturnValue(of({ id: 9 }));
     TestBed.configureTestingModule({
       providers: [
         { provide: MftService, useValue: mft },
@@ -57,11 +57,11 @@ describe('ProcessSubmissionService', () => {
       'register',
       'done',
     ]);
-    expect(completed()).toBeTrue();
+    expect(completed()).toBe(true);
   });
 
   it('si no se obtiene la key, no sube ni registra', () => {
-    mft.getFilesApiKey.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    mft.getFilesApiKey.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     const { error } = run();
     expect((error() as SubmissionError).stage).toBe('session');
     expect(mft.uploadFile).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe('ProcessSubmissionService', () => {
   });
 
   it('si falla la subida a MFT, NO registra el proceso', () => {
-    mft.uploadFile.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    mft.uploadFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     const { error } = run();
     expect((error() as SubmissionError).stage).toBe('upload');
     expect(createProcess).not.toHaveBeenCalled();
@@ -79,20 +79,20 @@ describe('ProcessSubmissionService', () => {
   it('un .txt se sube a MFT y se registra como .csv', () => {
     const txt = new File(['a;1\nb;2'], 'clientes.txt');
     TestBed.inject(ProcessSubmissionService).submit({ ...request, file: txt }).subscribe();
-    const uploaded = mft.uploadFile.calls.mostRecent().args[0];
+    const uploaded = mft.uploadFile.mock.lastCall![0];
     expect(uploaded.name).toBe('clientes.csv');
     expect(createProcess).toHaveBeenCalledWith('ORG', 'orq', 'clientes.csv', 'BATH_clientes.csv', 2);
   });
 
   it('si MFT no informa el nombre único, NO registra el proceso', () => {
-    mft.uploadFile.and.returnValue(of({ loaded: 7, total: 7, path: 'interconnect/orq/inbound/clientes.csv' }));
+    mft.uploadFile.mockReturnValue(of({ loaded: 7, total: 7, path: 'interconnect/orq/inbound/clientes.csv' }));
     const { error } = run();
     expect((error() as SubmissionError).stage).toBe('register');
     expect(createProcess).not.toHaveBeenCalled();
   });
 
   it('si falla el registro, informa que el archivo ya quedó en MFT', () => {
-    createProcess.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    createProcess.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     const { error } = run();
     expect((error() as SubmissionError).stage).toBe('register');
     expect(submissionErrorMessage(error())).toContain('El archivo se subió a MFT');

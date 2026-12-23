@@ -69,7 +69,9 @@ Este repo contiene **UI Batch LATAM** (Equifax), una SPA en Angular 20 que corre
 
 ## Pruebas
 - Cada pantalla, validador y regla de negocio tiene su `*.spec.ts`. Al cambiar comportamiento, actualizar o agregar pruebas.
-- Ejecutar: `ng test --watch=false`. Todas deben quedar en verde, y `ng build` sin errores ni advertencias.
+- Framework: **Jest** (`jest-preset-angular`, igual que 10490), en jsdom, sin navegador. Usar `jest.fn()`, `jest.spyOn()` y `expect(...).toBe(true)`; no la sintaxis de Jasmine.
+- jsdom no trae `DataTransfer` ni `DragEvent`: armar el evento con `new Event()` y `dataTransfer` definido a mano (ver `new-process-page.spec.ts`). Los polyfills de prueba van en `setup-jest.ts`.
+- Ejecutar: `npm test`. Todas deben quedar en verde, y `ng build` sin errores ni advertencias.
 - **Componentes con datepicker**: incluir `provideSpanishDates()` en los providers de la prueba.
 
 ## Decisiones que no se cambian sin consultar

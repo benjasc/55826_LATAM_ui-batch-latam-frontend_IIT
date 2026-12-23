@@ -6,7 +6,7 @@ Interfaz web de **Batch Management LATAM** (Equifax). Se abre dentro de Liferay 
 > 🤖 **Convenciones para asistentes de IA:** [`.github/copilot-instructions.md`](.github/copilot-instructions.md)
 
 ## Stack
-Angular 20 (standalone, signals) · Angular Material 20 (M3) · grid y utilidades de Bootstrap 5.3 · RxJS 7.8 · Karma/Jasmine
+Angular 20 (standalone, signals) · Angular Material 20 (M3) · grid y utilidades de Bootstrap 5.3 · RxJS 7.8 · Jest (como 10490)
 
 ## Requisitos
 - **Node 22.15 o superior** (probado con 24.18). `npm start` usa `--use-system-ca` para confiar en los certificados de Windows (inspección SSL de la red corporativa), y esa opción no existe en versiones anteriores.
@@ -16,7 +16,7 @@ Angular 20 (standalone, signals) · Angular Material 20 (M3) · grid y utilidade
 ```bash
 npm install               # crea token.json vacío si no existe
 npm start                 # http://localhost:4200 (proxy /ui-batch-latam-backend → localhost:8080)
-ng test --watch=false     # pruebas unitarias
+npm test                  # pruebas unitarias (Jest + cobertura: coverage/lcov.info y test-report.xml para Sonar)
 ng build                  # build de producción → dist/ui-batch-latam-frontend
 ```
 > **Usa `npm start`, no `ng serve` directo.** `npm start` arranca Node con `--use-system-ca` para que el proxy hacia S3 (subida a MFT) funcione en la red corporativa. Con `ng serve` directo, la subida falla con `self-signed certificate in certificate chain`.

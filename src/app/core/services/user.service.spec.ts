@@ -31,11 +31,11 @@ describe('UserService', () => {
       fakeJwt({ UserId: 'u1', name: 'Uno', roles: ['EFX_IC_ROLE_LATAM_UI_BATCH_ADMIN', 'EFX_IC_ROLE_LATAM_UI_BATCH_USER'] }),
     );
     expect(admin.currentUser().userId).toBe('u1');
-    expect(admin.isAdmin()).toBeTrue();
+    expect(admin.isAdmin()).toBe(true);
 
     TestBed.resetTestingModule();
     const user = setup(fakeJwt({ UserId: 'u2', roles: ['EFX_IC_ROLE_LATAM_UI_BATCH_USER'] }));
-    expect(user.isAdmin()).toBeFalse();
+    expect(user.isAdmin()).toBe(false);
   });
 
   it('si el token no es un JWT (modo mock) usa el usuario de prueba', () => {

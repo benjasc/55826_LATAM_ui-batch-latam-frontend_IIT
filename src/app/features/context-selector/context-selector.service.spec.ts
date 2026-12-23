@@ -23,10 +23,10 @@ describe('selectableOrganizations', () => {
 });
 
 describe('ContextSelectorService', () => {
-  let openDialog: jasmine.Spy;
+  let openDialog: jest.Mock;
 
   function setup(organizations: Organization[]) {
-    openDialog = jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(true) });
+    openDialog = jest.fn().mockReturnValue({ afterClosed: () => of(true) });
     TestBed.configureTestingModule({
       providers: [
         { provide: OrganizationService, useValue: { getOrganizations: () => of(organizations) } },
@@ -38,7 +38,7 @@ describe('ContextSelectorService', () => {
 
   it('el modal recibe solo organizaciones con orquestaciones', () => {
     setup([EMPTY_A, MULTI, EMPTY_B, SINGLE]).open(false).subscribe();
-    const data = openDialog.calls.mostRecent().args[1].data as ContextSelectorDialogData;
+    const data = openDialog.mock.lastCall![1].data as ContextSelectorDialogData;
     expect(data.organizations.map((o) => o.name)).toEqual(['ARICNBSANTAFE', 'ECICBANCOGUAYAQUIL']);
   });
 
@@ -61,8 +61,8 @@ describe('ContextSelectorService', () => {
 
   it('indica "cargando" mientras obtiene las organizaciones', () => {
     const service = setup([MULTI]);
-    expect(service.loading()).toBeFalse();
+    expect(service.loading()).toBe(false);
     service.open(false).subscribe();
-    expect(service.loading()).toBeFalse();
+    expect(service.loading()).toBe(false);
   });
 });

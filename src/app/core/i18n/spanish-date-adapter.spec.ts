@@ -17,8 +17,8 @@ describe('SpanishDateAdapter', () => {
   });
 
   it('rechaza fechas inexistentes o con otro formato', () => {
-    expect(adapter.isValid(adapter.parse('31/02/2023', null)!)).toBeFalse();
-    expect(adapter.isValid(adapter.parse('2023-06-29', null)!)).toBeFalse();
+    expect(adapter.isValid(adapter.parse('31/02/2023', null)!)).toBe(false);
+    expect(adapter.isValid(adapter.parse('2023-06-29', null)!)).toBe(false);
   });
 
   it('texto vacío = sin fecha', () => {

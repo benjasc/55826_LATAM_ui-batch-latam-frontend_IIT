@@ -43,26 +43,45 @@ const PROCESSES: BatchProcess[] = [
 
 describe('Reglas de descarga', () => {
   it('Salida y Ver Obs. dependen de lo que informa el backend (hasSuccess / hasErrors)', () => {
-    expect(canDownloadOutput(process(1, ProcessStatus.Cancelled, '', { hasSuccess: true }))).toBeTrue();
-    expect(canDownloadOutput(process(1, ProcessStatus.Cancelled, ''))).toBeFalse();
-    expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, '', { hasErrors: true }))).toBeTrue();
-    expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, ''))).toBeFalse();
+    expect(canDownloadOutput(process(1, ProcessStatus.Cancelled, '', { hasSuccess: true }))).toBe(true);
+    expect(canDownloadOutput(process(1, ProcessStatus.Cancelled, ''))).toBe(false);
+    expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, '', { hasErrors: true }))).toBe(true);
+    expect(canDownloadObservations(process(1, ProcessStatus.Cancelled, ''))).toBe(false);
   });
 
   it('el estado no habilita las descargas: un FINALIZADO sin archivos informados no permite descargar', () => {
-    expect(canDownloadOutput(process(1, ProcessStatus.Finished, ''))).toBeFalse();
-    expect(canDownloadObservations(process(1, ProcessStatus.Finished, ''))).toBeFalse();
+    expect(canDownloadOutput(process(1, ProcessStatus.Finished, ''))).toBe(false);
+    expect(canDownloadObservations(process(1, ProcessStatus.Finished, ''))).toBe(false);
   });
 });
 
+/** Como jasmine.clock(): solo se simulan los timers; promesas, microtareas y Date siguen reales. */
+function useTimerOnlyFakes(): void {
+  jest.useFakeTimers({
+    doNotFake: [
+      'nextTick',
+      'queueMicrotask',
+      'Date',
+      'performance',
+      'hrtime',
+      'setImmediate',
+      'clearImmediate',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+    ],
+  });
+}
+
 describe('WorkboardPage', () => {
-  let getProcesses: jasmine.Spy;
+  let getProcesses: jest.Mock;
   let getProcessesResult: Observable<BatchProcess[]>;
 
   beforeEach(() => (getProcessesResult = of(PROCESSES)));
 
   async function render() {
-    getProcesses = jasmine.createSpy('getProcesses').and.returnValue(getProcessesResult);
+    getProcesses = jest.fn().mockReturnValue(getProcessesResult);
     TestBed.configureTestingModule({
       imports: [WorkboardPage],
       providers: [provideRouter([]), { provide: BatchProcessService, useValue: { getProcesses } }],
@@ -105,8 +124,8 @@ describe('WorkboardPage', () => {
     const el = await render();
     expect(el.querySelectorAll('app-process-timespan').length).toBe(3);
     const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent ?? '');
-    expect(headers.some((h) => h.includes('Inicio / Término /'))).toBeTrue();
-    expect(headers.some((h) => h.includes('Fecha del Procesamiento'))).toBeFalse();
+    expect(headers.some((h) => h.includes('Inicio / Término /'))).toBe(true);
+    expect(headers.some((h) => h.includes('Fecha del Procesamiento'))).toBe(false);
   });
 
   it('carga los procesos de la organización y orquestación activas', async () => {
@@ -115,35 +134,35 @@ describe('WorkboardPage', () => {
   });
 
   it('no tiene botón Actualizar: la lista se recarga sola cada WORKBOARD_REFRESH_MS', async () => {
-    jasmine.clock().install();
+    useTimerOnlyFakes();
     try {
       const el = await render();
-      expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.includes('Actualizar'))).toBeFalse();
+      expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.includes('Actualizar'))).toBe(false);
       expect(getProcesses).toHaveBeenCalledTimes(1);
 
-      jasmine.clock().tick(WORKBOARD_REFRESH_MS);
+      jest.advanceTimersByTime(WORKBOARD_REFRESH_MS);
       TestBed.tick();
       expect(getProcesses).toHaveBeenCalledTimes(2);
     } finally {
-      jasmine.clock().uninstall();
+      jest.useRealTimers();
     }
   });
 
   it('no recarga mientras la pestaña está oculta', async () => {
-    jasmine.clock().install();
-    const visibility = spyOnProperty(document, 'visibilityState').and.returnValue('hidden');
+    useTimerOnlyFakes();
+    const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     try {
       await render();
-      jasmine.clock().tick(WORKBOARD_REFRESH_MS * 2);
+      jest.advanceTimersByTime(WORKBOARD_REFRESH_MS * 2);
       TestBed.tick();
       expect(getProcesses).toHaveBeenCalledTimes(1);
 
-      visibility.and.returnValue('visible');
+      visibility.mockReturnValue('visible');
       document.dispatchEvent(new Event('visibilitychange'));
       TestBed.tick();
       expect(getProcesses).toHaveBeenCalledTimes(2);
     } finally {
-      jasmine.clock().uninstall();
+      jest.useRealTimers();
     }
   });
 
