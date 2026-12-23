@@ -210,6 +210,7 @@ deployBranchName=master
 #/SRE-CICD-VersionerParam3 = string, BRANCH, ${BRANCH_NAME}
 
 runJobs=true
+runJobsFromBranch=feature/development
 runJobsList = /gke-deployment/npe-deployment/github-npe-deploy, /ACONCAGUA-SNOW/SNOW-Release-Ticket-UIBATCH
 /gke-deployment/npe-deployment/github-npe-deployParam1 = string, YAML_PATH, applicationset/lat-ic-core-dev-npe-gke/ui-batch-ic-frontend-build-pom.yaml
 /gke-deployment/npe-deployment/github-npe-deployParam2 = string, VERSION_PATH, /spec/sources/0/helm/parameters/0
