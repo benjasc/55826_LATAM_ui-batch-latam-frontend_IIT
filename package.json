@@ -8,7 +8,7 @@
     "start": "node --use-system-ca node_modules/@angular/cli/bin/ng.js serve",
     "prestart:mock": "node scripts/ensure-token.mjs",
     "start:mock": "ng serve --configuration mock",
-    "build": "ng build",
+    "build": "ng build --base-href /ui-batch-latam-frontend/ --deploy-url /ui-batch-latam-frontend/",
     "watch": "ng build --watch --configuration development",
     "test": "jest --coverage",
     "mock:api": "node mock-api/server.mjs"

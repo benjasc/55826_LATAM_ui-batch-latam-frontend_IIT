@@ -446,9 +446,9 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 ### 8.5 Infraestructura (copiar de 10490)
 - **Jest**: ✅ hecho (2026-12-23), ver §Tests.
 - **ESLint**: flat config de angular-eslint 20, con las reglas estrictas de 10490.
-- **Configuración en tiempo de ejecución**: `src/assets/env/env.template.js` + `generate-env.sh` (lee `/opt/config/application.properties` y ejecuta `envsubst`), y `index.html` carga `env.js`.
-- **Docker y nginx**: imagen golden `nginx:alpine`, puerto 8080, `try_files ... /index.html`, sin caché. Exponer `manage/health.json` y `manage/version.json`.
-- **Build**: `ng build --base-href /<ruta>/ --deploy-url /<ruta>/`. Definir la ruta, por ejemplo `/ui-batch-latam-frontend/`.
+- **Configuración en tiempo de ejecución**: ✅ base hecha (2026-12-23): `public/assets/env/env.template.js` (sin variables aún) + `public/assets/env/env.js` (valores por defecto, versionado) + `generate-env.sh` (lee `/opt/config/application.properties` y ejecuta `envsubst`); `index.html` carga `env.js`.
+- **Docker y nginx**: ✅ `nginx/nginx.conf` y `nginx/default.conf` (copiados de 10490): puerto 8080, `try_files ... /index.html`, sin caché, `/ui-batch-latam-frontend/manage/info` (version.json) y `/ui-batch-latam-frontend/manage/health` (health.json). Pendiente: incluir `nginx/mft-proxy.conf.template` (requiere envsubst al iniciar y validar con DevOps).
+- **Build**: ✅ `npm run build` = `ng build --base-href /ui-batch-latam-frontend/ --deploy-url /ui-batch-latam-frontend/`. Confirmar con DevOps que el ingress publique esa ruta.
 - **Jenkins**: `Jenkinsfile` y `scm/build_options.txt` con la shared library de Equifax.
 
 ---
