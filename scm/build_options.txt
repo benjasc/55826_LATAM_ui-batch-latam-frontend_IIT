@@ -215,7 +215,7 @@ runJobsList = /gke-deployment/npe-deployment/github-npe-deploy, /ACONCAGUA-SNOW/
 /gke-deployment/npe-deployment/github-npe-deployParam1 = string, YAML_PATH, applicationset/lat-ic-core-dev-npe-gke/ui-batch-ic-frontend-build-pom.yaml
 /gke-deployment/npe-deployment/github-npe-deployParam2 = string, VERSION_PATH, /spec/sources/0/helm/parameters/0
 /gke-deployment/npe-deployment/github-npe-deployParam3 = string, SHA_PATH, /spec/sources/0/helm/parameters/1
-/gke-deployment/npe-deployment/github-npe-deployParam4 = string, IMAGE_PATH, us-docker.pkg.dev/iaas-gcr-reg-prd-ad3d/intl-cl-decis/lat-ic-core/ui-batch-latam-frontend-build-pom
+/gke-deployment/npe-deployment/github-npe-deployParam4 = string, IMAGE_PATH, us-docker.pkg.dev/iaas-gcr-reg-prd-ad3d/intl-cl-decis/lat-ic-core/ui-batch-latam-frontend
 /gke-deployment/npe-deployment/github-npe-deployParam5 = string, VERSION, ${appVersion}
 /gke-deployment/npe-deployment/github-npe-deployWait = true
 
