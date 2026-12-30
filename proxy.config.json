@@ -1,8 +1,11 @@
 {
-  "/ui-batch-latam-backend/**": {
+  "/ui-batch-ic-backend/**": {
     "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true,
+    "pathRewrite": {
+      "^/ui-batch-ic-backend": "/ui-batch-latam-backend"
+    },
     "logLevel": "debug"
   },
   "/api/rest/v1/**": {

@@ -52,7 +52,7 @@
 | Páginas de error 403, 500 y no encontrada | ✅ Hecho |
 | Pruebas unitarias (Jest, como 10490): 127 en verde, cobertura ~89 % | ✅ Hecho |
 | Configuración de ejecución (`APP_CONFIG`), token local (`token.json`), proxy e interceptores de URL base y auth | ✅ Hecho |
-| **Handshake con Liferay (token + dominio)** | ❌ Pendiente (stub en `load-app-config.ts`) |
+| **Handshake con Liferay (token + dominio)** | ✅ Hecho (2026-12-30), `core/config/liferay-handshake.ts`, igual que 10490 |
 | Usuario y roles leídos del token (JWT) | ✅ Hecho |
 | **Descargas reales (Salida / Ver Obs.)** | ❌ Pendiente (siguen simuladas) |
 | Subida a MFT (Files.com) desde la UI | ✅ Hecho y verificado contra UAT, mediante un proxy en el mismo dominio por CORS. Falta: nginx en los ambientes y la carpeta por orquestación. |
@@ -136,7 +136,7 @@ src/
 │   └── _theme.scss                   # mat.theme + overrides (rojo exacto, botones rectos, campos sin fondo)
 └── styles.scss                       # Importa los parciales + estilos base globales
 scripts/ensure-token.mjs              # Crea token.json vacío si no existe (postinstall / prestart)
-proxy.config.json                     # /ui-batch-latam-backend → :8080 · /mft-api → Files.com UAT · /mft-storage → S3
+proxy.config.json                     # /ui-batch-ic-backend → :8080/ui-batch-latam-backend · /mft-api → Files.com UAT · /mft-storage → S3
 nginx/mft-proxy.conf.template         # Mismo reenvío de MFT para el nginx de los ambientes
 mock-api/                             # Backend simulado (npm run mock:api): server.mjs + data/*.json
 token.json                            # Token local (NO versionado, en .gitignore)
@@ -323,14 +323,14 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
 - **`main.ts`** llama a `loadAppConfig()` y recién después hace `bootstrapApplication`, entregando `APP_CONFIG = { apiBaseUrl, token }`.
 - **Modo local** (`ng serve`, `production: false`):
   - el token se lee de **`token.json`** en la raíz del proyecto. Es solo el token entre comillas (`"eyJ..."`); si se pega con el prefijo `Bearer `, se quita;
-  - `apiBaseUrl` es `''`, así que las llamadas van a `http://localhost:4200/ui-batch-latam-backend/...` y el **proxy** (`proxy.config.json`, configurado en `angular.json`) las reenvía a `http://localhost:8080`.
+  - `apiBaseUrl` es `''`, así que las llamadas van a `http://localhost:4200/ui-batch-ic-backend/...` y el **proxy** (`proxy.config.json`, configurado en `angular.json`) las reenvía a `http://localhost:8080/ui-batch-latam-backend/...` (context-path del backend).
 - **`token.json`**:
   - está en `.gitignore`;
   - lo crea vacío `scripts/ensure-token.mjs` (`postinstall` y `prestart`). Debe existir porque `tsconfig.app.json` compila todo `src/`, incluso en el build de producción.
-- **Modo Liferay** (`production: true`): `loadFromLiferay()` es un **stub** que devuelve `{ apiBaseUrl: '', token: '' }`. Ahí va el handshake (§8.1). El `backendDomain` que entrega Liferay es el **host dinámico** por ambiente.
+- **Modo Liferay** (`production: true`): `loadFromLiferay()` usa `requestPortalSession()` (§8.1) y devuelve `{ apiBaseUrl: backendDomain, token }`. El `backendDomain` que entrega Liferay es el **host dinámico** por ambiente.
 - **Interceptores funcionales** (en `app.config.ts`, en este orden):
   1. `apiBaseUrlInterceptor` antepone `apiBaseUrl` a las URLs que empiezan con `/`;
-  2. `authInterceptor` agrega `Authorization: Bearer` **solo** a las URLs que contienen `/ui-batch-latam-backend/api`, para no enviar el token a MFT ni a otros servicios.
+  2. `authInterceptor` agrega `Authorization: Bearer` **solo** a las URLs que contienen `/ui-batch-ic-backend/api`, para no enviar el token a MFT ni a otros servicios.
 - **Rutas del API**: en `core/config/api-endpoints.ts`. Agregar ahí cada endpoint nuevo.
 - **Carga inicial**: mientras se obtienen las organizaciones se muestra `LoadingCard` (`shared/components/loading-card`) sobre el mismo fondo del modal. La señal es `ContextSelectorService.loading`.
 - **Backend simulado**: `npm run mock:api` levanta `mock-api/server.mjs` en :8080, con una demora configurable (`MOCK_DELAY_MS`, por defecto 2000) y 401 si falta el token. **Cada endpoint que se integre debe agregarse también al mock** (`ROUTES` + JSON en `mock-api/data/`).
@@ -358,7 +358,7 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
   - Los headers que el navegador no permite enviar (`Host`, `Content-Length`, …) se omiten en el PUT, igual que en el SDK oficial.
   - **Local**: el reenvío lo hace `proxy.config.json` (`ng serve`). Se verificó en Chrome: `begin_upload` y `PUT` respondieron 200 con ETag.
   - **Ambientes**: el reenvío lo hará el nginx del contenedor de la UI con `nginx/mft-proxy.conf.template` (variables `MFT_FILES_HOST` y `DNS_RESOLVER`). **Pendiente**: integrarlo cuando se arme el Dockerfile y validarlo con DevOps. Los archivos de hasta 400 MB pasan por el pod de la UI.
-  - `apiBaseUrlInterceptor` solo antepone el dominio del backend a `/ui-batch-latam-backend/...`, así que `/mft-api` y `/mft-storage` no se tocan.
+  - `apiBaseUrlInterceptor` solo antepone el dominio del backend a `/ui-batch-ic-backend/...`, así que `/mft-api` y `/mft-storage` no se tocan.
 - **Carpeta destino**: `MftService.inboundFolder(orquestación)`. Si `mftFolderOverride` tiene valor, se usa esa carpeta; si no, `interconnect/{orquestación}/inbound`.
   - En development hoy es `interconnect/produbanco-iv/inbound`, la carpeta destino correcta. Tiene almacenamiento nativo, así que la subida va a S3 por `/mft-storage` y el archivo se ve en la web. El behavior `file_expiration` del sitio borra los archivos a los 2 días.
   - **Pendiente**: dejar `mftFolderOverride` vacío cuando existan las carpetas por orquestación.
@@ -377,8 +377,8 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
 - **Seguridad**: la API key llega al navegador. Se pedirá al equipo de backend que tenga **permisos mínimos** (solo escribir en las carpetas `inbound`).
 - **Archivo de prueba en UAT**: el 2026-11-26 se subió `prueba_ui_batch_20261126.csv` (2 filas ficticias) a `/interconnect/produbanco-iv/inbound` para validar el flujo.
 
-### 8.1 Handshake con Liferay (se copia de 10490 / 11919, `src/main.ts`)
-La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 10490:
+### 8.1 Handshake con Liferay ✅ (2026-12-30, `core/config/liferay-handshake.ts`)
+La app corre en un iframe de Liferay y **no tiene login propio**. Está implementado con el mismo protocolo de 10490 (`src/main.ts`); además solo acepta mensajes con los campos que necesita `get_token` y tiene un timeout de 30 s (la app inicia sin sesión en vez de quedar en blanco). Config del portlet en npe: Application URI `https://dev-iclatam.npe.intl.ca-nane1.gcp.efx/ui-batch-ic-frontend/`, Include Access Token ✅, atributo `backendDomain` = `https://dev-iclatam.npe.intl.ca-nane1.gcp.efx`. Patrón de 10490:
 
 1. En `main.ts`, **antes** de `bootstrapApplication`, escuchar `window.addEventListener('message', ...)`.
 2. Avisar al portal con `window.parent.postMessage('AngularAppReady', '*')`. En 10490 se hace después de unos 4 s.
@@ -400,7 +400,7 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 - **Hosts**: no escribir hosts a mano en el código. 11919 lo hacía; no repetirlo.
 
 ### 8.3 Endpoints
-**Backend nuevo** (`ui-batch-latam-backend`, puerto local 8080):
+**Backend nuevo** (`ui-batch-latam-backend`, puerto local 8080). ⚠️ (2026-12-30) La UI llama a la ruta **pública** `/ui-batch-ic-backend/api/...` (`API_PREFIX`), que es donde el ingress de npe publica el backend (el slot de la app vieja; `/ui-batch-latam-backend/` da 404 en npe). El context-path del backend sigue siendo `/ui-batch-latam-backend`, y en local el proxy traduce. Las rutas de la tabla son las del backend:
 
 | Uso | Método + ruta | Estado |
 |---|---|---|

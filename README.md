@@ -15,7 +15,7 @@ Angular 20 (standalone, signals) · Angular Material 20 (M3) · grid y utilidade
 ## Uso
 ```bash
 npm install               # crea token.json vacío si no existe
-npm start                 # http://localhost:4200 (proxy /ui-batch-latam-backend → localhost:8080)
+npm start                 # http://localhost:4200 (proxy /ui-batch-ic-backend → localhost:8080/ui-batch-latam-backend)
 npm test                  # pruebas unitarias (Jest + cobertura: coverage/lcov.info y test-report.xml para Sonar)
 ng build                  # build de producción → dist/ui-batch-latam-frontend
 ```

@@ -21,7 +21,7 @@ describe('BatchProcessService', () => {
     let result: BatchProcess[] | undefined;
     service.getProcesses('ECICBANCOBOLIVARIANO', 'modelobolivariano').subscribe((p) => (result = p));
 
-    const req = httpMock.expectOne('/ui-batch-latam-backend/api/listall');
+    const req = httpMock.expectOne('/ui-batch-ic-backend/api/listall');
     expect(req.request.method).toBe('GET');
     expect(req.request.headers.get('organization')).toBe('ECICBANCOBOLIVARIANO');
     expect(req.request.headers.get('orchestration')).toBe('modelobolivariano');
@@ -73,7 +73,7 @@ describe('BatchProcessService', () => {
       endDate: new Date(2026, 10, 30),
     };
     service.searchProcesses({ ...criteria, scope: 'mine' }).subscribe();
-    let req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes/search');
+    let req = httpMock.expectOne('/ui-batch-ic-backend/api/batch-processes/search');
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('organization')).toBe('ORG');
     expect(req.request.headers.get('orchestration')).toBe('orq');
@@ -86,14 +86,14 @@ describe('BatchProcessService', () => {
     req.flush([]);
 
     service.searchProcesses({ ...criteria, scope: 'all' }).subscribe();
-    req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes/search');
+    req = httpMock.expectOne('/ui-batch-ic-backend/api/batch-processes/search');
     expect(req.request.body.allUsers).toBe(true);
     expect(req.request.body.userId).toBeUndefined();
     req.flush([]);
 
     let result: BatchProcess[] | undefined;
     service.searchProcesses({ ...criteria, scope: 'user', userId: 'otro.usuario' }).subscribe((r) => (result = r));
-    req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes/search');
+    req = httpMock.expectOne('/ui-batch-ic-backend/api/batch-processes/search');
     expect(req.request.body.allUsers).toBe(false);
     expect(req.request.body.userId).toBe('otro.usuario');
     req.flush([
@@ -120,7 +120,7 @@ describe('BatchProcessService', () => {
       .createProcess('ECICBANCOBOLIVARIANO', 'modelobolivariano', 'new_file.csv', 'BATHICLAT1_new_file.csv', 3333)
       .subscribe((p) => (created = p));
 
-    const req = httpMock.expectOne('/ui-batch-latam-backend/api/batch-processes');
+    const req = httpMock.expectOne('/ui-batch-ic-backend/api/batch-processes');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       fileName: 'new_file.csv',

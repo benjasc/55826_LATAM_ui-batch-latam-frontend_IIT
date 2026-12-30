@@ -1,6 +1,7 @@
 import { environment } from '@env/environment';
 
 import { AppConfig } from './app-config';
+import { requestPortalSession } from './liferay-handshake';
 
 /** Quita el prefijo "Bearer " por si se pegó el header completo en token.json. */
 export function normalizeToken(token: string): string {
@@ -10,7 +11,7 @@ export function normalizeToken(token: string): string {
 /**
  * Obtiene dominio del backend y token antes de iniciar Angular.
  * - Modo local (ng serve con token en token.json): usa environment.
- * - Modo portal (Liferay): el portal entrega backendDomain + token (pendiente, ver docs §8.1).
+ * - Modo portal (Liferay): el portal entrega backendDomain + token (ver liferay-handshake.ts).
  */
 export async function loadAppConfig(): Promise<AppConfig> {
   const localToken = normalizeToken(environment.token);
@@ -32,16 +33,16 @@ export async function loadAppConfig(): Promise<AppConfig> {
   return loadFromLiferay();
 }
 
-/**
- * TODO: handshake con Liferay (ver docs/PROJECT-CONTEXT.md §8.1 y src/main.ts de 10490):
- * escuchar window 'message', enviar 'AngularAppReady' al padre, obtener el token con /o/get_token
- * y devolver { apiBaseUrl: backendDomain, token }.
- */
+/** Modo portal: backendDomain y token vienen del intercambio con Liferay (ver liferay-handshake.ts). */
 async function loadFromLiferay(): Promise<AppConfig> {
-  console.warn('[config] Modo Liferay aún no implementado.');
+  console.info('[config] Modo portal (Liferay).');
+  const session = await requestPortalSession();
+  if (!session) {
+    console.warn('[config] Sin sesión del portal: las llamadas al backend responderán 401.');
+  }
   return {
-    apiBaseUrl: '',
-    token: '',
+    apiBaseUrl: session?.backendDomain ?? '',
+    token: normalizeToken(session?.token ?? ''),
     filesBaseUrl: environment.filesBaseUrl,
     mftUploadProxies: environment.mftUploadProxies,
     mftFolderOverride: environment.mftFolderOverride,

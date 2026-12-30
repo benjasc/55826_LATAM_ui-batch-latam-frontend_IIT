@@ -12,11 +12,11 @@ describe('OrganizationService', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('obtiene las organizaciones con GET /ui-batch-latam-backend/api/organizations', () => {
+  it('obtiene las organizaciones con GET /ui-batch-ic-backend/api/organizations', () => {
     let result: Organization[] | undefined;
     TestBed.inject(OrganizationService).getOrganizations().subscribe((orgs) => (result = orgs));
 
-    const req = TestBed.inject(HttpTestingController).expectOne('/ui-batch-latam-backend/api/organizations');
+    const req = TestBed.inject(HttpTestingController).expectOne('/ui-batch-ic-backend/api/organizations');
     expect(req.request.method).toBe('GET');
     req.flush([
       { name: 'CLSAFE', orchestrations: [] },

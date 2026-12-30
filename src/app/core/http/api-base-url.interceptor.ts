@@ -6,7 +6,7 @@ import { APP_CONFIG } from '@core/config/app-config';
 
 /**
  * Antepone el dominio del backend (APP_CONFIG.apiBaseUrl) solo a las rutas de nuestro backend
- * (/ui-batch-latam-backend/...). Otras rutas relativas (/mft-api, /mft-storage) son del propio
+ * (/ui-batch-ic-backend/...). Otras rutas relativas (/mft-api, /mft-storage) son del propio
  * servidor de la UI y no se tocan.
  */
 export const apiBaseUrlInterceptor: HttpInterceptorFn = (req, next) => {

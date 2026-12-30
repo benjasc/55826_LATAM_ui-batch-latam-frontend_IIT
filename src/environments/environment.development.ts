@@ -7,7 +7,7 @@ export const environment: Environment = {
   production: false,
   /**
    * Vacío = misma URL de ng serve (http://localhost:4200). proxy.config.json reenvía
-   * /ui-batch-latam-backend/** al backend local (http://localhost:8080).
+   * /ui-batch-ic-backend/** al backend local (http://localhost:8080), traduciendo la ruta a /ui-batch-latam-backend.
    */
   apiBaseUrl: '',
   /** Token de prueba leído de token.json (raíz del proyecto, ignorado por git). */

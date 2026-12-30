@@ -63,7 +63,7 @@ describe('MftService', () => {
     setup();
     let key: string | undefined;
     service.getFilesApiKey().subscribe((k) => (key = k));
-    const req = httpMock.expectOne('/ui-batch-latam-backend/api/mft/session');
+    const req = httpMock.expectOne('/ui-batch-ic-backend/api/mft/session');
     expect(req.request.responseType).toBe('text');
     req.flush('2703be8a1838\n');
     expect(key).toBe('2703be8a1838');

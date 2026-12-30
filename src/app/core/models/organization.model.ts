@@ -15,7 +15,7 @@ export interface Organization {
   orchestrations: Orchestration[];
 }
 
-/** Respuesta de GET /ui-batch-latam-backend/api/organizations (un elemento). */
+/** Respuesta de GET /ui-batch-ic-backend/api/organizations (un elemento). */
 export interface OrganizationDto {
   name: string;
   orchestrations: { name: string }[] | null;

@@ -47,7 +47,7 @@ describe('UserService', () => {
     let users: User[] | undefined;
     service.getOrganizationUsers('ORG', 'orq').subscribe((u) => (users = u));
 
-    const req = TestBed.inject(HttpTestingController).expectOne('/ui-batch-latam-backend/api/batch-processes/users');
+    const req = TestBed.inject(HttpTestingController).expectOne('/ui-batch-ic-backend/api/batch-processes/users');
     expect(req.request.method).toBe('GET');
     expect(req.request.headers.get('organization')).toBe('ORG');
     expect(req.request.headers.get('orchestration')).toBe('orq');

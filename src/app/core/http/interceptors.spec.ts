@@ -22,17 +22,17 @@ describe('Interceptores HTTP', () => {
 
   it('antepone el dominio y agrega el token a las rutas del backend', () => {
     const { http, httpMock } = setup({ apiBaseUrl: 'https://dev.equifax.cl/', token: 'abc' });
-    http.get('/ui-batch-latam-backend/api/organizations').subscribe();
+    http.get('/ui-batch-ic-backend/api/organizations').subscribe();
 
-    const req = httpMock.expectOne('https://dev.equifax.cl/ui-batch-latam-backend/api/organizations');
+    const req = httpMock.expectOne('https://dev.equifax.cl/ui-batch-ic-backend/api/organizations');
     expect(req.request.headers.get('Authorization')).toBe('Bearer abc');
     req.flush([]);
   });
 
   it('en local (sin dominio) deja la ruta relativa para el proxy', () => {
     const { http, httpMock } = setup({ apiBaseUrl: '', token: 'abc' });
-    http.get('/ui-batch-latam-backend/api/organizations').subscribe();
-    httpMock.expectOne('/ui-batch-latam-backend/api/organizations').flush([]);
+    http.get('/ui-batch-ic-backend/api/organizations').subscribe();
+    httpMock.expectOne('/ui-batch-ic-backend/api/organizations').flush([]);
   });
 
   it('no envía el token a servicios externos', () => {
@@ -55,9 +55,9 @@ describe('Interceptores HTTP', () => {
 
   it('sin token no agrega el header', () => {
     const { http, httpMock } = setup({ apiBaseUrl: '', token: '' });
-    http.get('/ui-batch-latam-backend/api/organizations').subscribe();
+    http.get('/ui-batch-ic-backend/api/organizations').subscribe();
 
-    const req = httpMock.expectOne('/ui-batch-latam-backend/api/organizations');
+    const req = httpMock.expectOne('/ui-batch-ic-backend/api/organizations');
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
   });
