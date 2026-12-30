@@ -378,7 +378,7 @@ batch_output_result (output_id FK, process_id FK, records_quantity)   -- PK (out
 - **Archivo de prueba en UAT**: el 2026-11-26 se subió `prueba_ui_batch_20261126.csv` (2 filas ficticias) a `/interconnect/produbanco-iv/inbound` para validar el flujo.
 
 ### 8.1 Handshake con Liferay ✅ (2026-12-30, `core/config/liferay-handshake.ts`)
-La app corre en un iframe de Liferay y **no tiene login propio**. Está implementado con el mismo protocolo de 10490 (`src/main.ts`); además solo acepta mensajes con los campos que necesita `get_token` y tiene un timeout de 30 s (la app inicia sin sesión en vez de quedar en blanco). Config del portlet en npe: Application URI `https://dev-iclatam.npe.intl.ca-nane1.gcp.efx/ui-batch-ic-frontend/`, Include Access Token ✅, atributo `backendDomain` = `https://dev-iclatam.npe.intl.ca-nane1.gcp.efx`. Patrón de 10490:
+La app corre en un iframe de Liferay y **no tiene login propio**. Está implementado con el mismo protocolo de 10490 (`src/main.ts`); además (por Sonar) envía `AngularAppReady` solo al origen del portal y solo acepta mensajes de ese origen; el origen sale de `location.ancestorOrigins` o `document.referrer` (si no se puede determinar, la app inicia sin sesión). También exige los campos que necesita `get_token` y tiene un timeout de 30 s (la app inicia sin sesión en vez de quedar en blanco). Config del portlet en npe: Application URI `https://dev-iclatam.npe.intl.ca-nane1.gcp.efx/ui-batch-ic-frontend/`, Include Access Token ✅, atributo `backendDomain` = `https://dev-iclatam.npe.intl.ca-nane1.gcp.efx`. Patrón de 10490:
 
 1. En `main.ts`, **antes** de `bootstrapApplication`, escuchar `window.addEventListener('message', ...)`.
 2. Avisar al portal con `window.parent.postMessage('AngularAppReady', '*')`. En 10490 se hace después de unos 4 s.
@@ -387,7 +387,7 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Está implemen
 5. Devolver `{ apiBaseUrl: backendDomain, token }` desde `loadFromLiferay()` en `core/config/load-app-config.ts`. `main.ts` ya lo entrega como `APP_CONFIG`.
 6. ⚠️ El repo 11919 tiene un JWT real versionado en `token.json`; **no repetir eso**. Aquí `token.json` está en `.gitignore`.
 7. Mejoras a considerar respecto de los repos anteriores:
-   - **validar `event.origin`** del mensaje;
+   - ✅ **validar `event.origin`** del mensaje (hecho);
    - manejar el timeout (11919 espera 10 s) navegando a `/500`;
    - definir con el equipo qué pasa cuando el token expira. Ninguna de las UI anteriores lo refresca.
 
