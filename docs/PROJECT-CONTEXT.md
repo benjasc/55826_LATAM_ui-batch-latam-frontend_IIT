@@ -447,9 +447,9 @@ La app corre en un iframe de Liferay y **no tiene login propio**. Patrón de 104
 - **Jest**: ✅ hecho (2026-12-23), ver §Tests.
 - **ESLint**: flat config de angular-eslint 20, con las reglas estrictas de 10490.
 - **Configuración en tiempo de ejecución**: ✅ base hecha (2026-12-23): `public/assets/env/env.template.js` (sin variables aún) + `public/assets/env/env.js` (valores por defecto, versionado) + `generate-env.sh` (lee `/opt/config/application.properties` y ejecuta `envsubst`); `index.html` carga `env.js`.
-- **Docker y nginx**: ✅ `nginx/nginx.conf` y `nginx/default.conf` (copiados de 10490): puerto 8080, `try_files ... /index.html`, sin caché, `/ui-batch-latam-frontend/manage/info` (version.json) y `/ui-batch-latam-frontend/manage/health` (health.json). Pendiente: incluir `nginx/mft-proxy.conf.template` (requiere envsubst al iniciar y validar con DevOps).
-- **Build**: ✅ `npm run build` = `ng build --base-href /ui-batch-latam-frontend/ --deploy-url /ui-batch-latam-frontend/`. Confirmar con DevOps que el ingress publique esa ruta.
-- **Jenkins**: `Jenkinsfile` y `scm/build_options.txt` con la shared library de Equifax.
+- **Docker y nginx**: ✅ `nginx/nginx.conf` y `nginx/default.conf` (copiados de 10490): puerto 8080, `try_files ... /index.html`, sin caché, `<prefijo>/manage/info` (version.json) y `<prefijo>/manage/health` (health.json). Acepta los prefijos `/ui-batch-ic-frontend/` y `/ui-batch-latam-frontend/`, y también la raíz. Pendiente: incluir `nginx/mft-proxy.conf.template` (requiere envsubst al iniciar y validar con DevOps).
+- **Build**: ✅ `npm run build` = `ng build --base-href /ui-batch-ic-frontend/ --deploy-url /ui-batch-ic-frontend/` (2026-12-30): es la ruta que hoy publica el ingress en npe (ApplicationSet `ui-batch-ic-frontend-build-pom.yaml`, el slot de la app vieja). Con `/ui-batch-latam-frontend/` los JS daban 404. Si DevOps crea una ruta propia `/ui-batch-latam-frontend/`, solo hay que cambiar el `--base-href`/`--deploy-url` (nginx ya la acepta).
+- **Jenkins**: ✅ pipeline verde en `feature/development` (2026-12-24), con build, tests, Sonar, Fortify, publish, imagen y deploy npe (`github-npe-deploy`). `IMAGE_PATH` = `.../lat-ic-core/ui-batch-latam-frontend` (el mismo nombre del `package.json`, sin `-build-pom`). Pendientes: el ID de Nexus IQ (`nexusIQ`, hoy queda UNSTABLE), el BAP del ticket SNOW (hoy `BAP0011919`, el de la app vieja) y confirmar que `YAML_PATH` apunte al ApplicationSet propio de esta app.
 
 ---
 
